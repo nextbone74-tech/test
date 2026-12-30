@@ -1,0 +1,1071 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>2026년 표창 발급 실적 대시보드</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&family=JetBrains Mono:wght@400;600;700&display=swap" rel="stylesheet"><script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script><style>
+.org-tree-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 12px}
+.org-tree-kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:13px 16px;min-width:0}
+.org-tree-kpi .kpi-label{font-size:12px;color:#64748b;font-weight:600;margin-bottom:5px}
+.org-tree-kpi .kpi-value{font-size:23px;line-height:1.25;color:#0f172a;font-weight:800;letter-spacing:-.4px}
+.org-tree-kpi .kpi-unit{font-size:12px;color:#64748b;font-weight:500;margin-left:4px}
+.org-tree-guide{font-size:12px;color:#64748b;background:#f1f5f9;border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.org-tree-chart{min-height:480px;background:#fff;border:1px solid #e2e8f0;border-radius:12px}
+@media(max-width:640px){.org-tree-summary{gap:7px}.org-tree-kpi{padding:10px}.org-tree-kpi .kpi-value{font-size:18px}.org-tree-kpi .kpi-label{font-size:11px}}
+
+
+  :root {
+    --bg:        #eef2f7;
+    --surface:   #ffffff;
+    --surface2:  #f4f7fb;
+    --surface3:  #e8edf5;
+    --border:    #ccd6e8;
+    --accent:    #2563eb;
+    --accent2:   #059669;
+    --accent3:   #d97706;
+    --text:      #1e293b;
+    --text-muted:#57687f;
+    --header-h:  68px;
+    --radius:    14px;
+    --shadow:    0 1px 3px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.06);
+    --glow:      0 0 0 3px rgba(37,99,235,.12);
+  }
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; font-size:17.5px; }
+  body {
+    font-family:'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.55;
+  }
+
+  /* Header */
+  header {
+    height: var(--header-h);
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 32px;
+    position:sticky; top:0; z-index:200;
+    box-shadow: 0 1px 8px rgba(0,0,0,.06);
+  }
+  .header-left { display:flex; align-items:center; gap:12px; }
+  .header-icon {
+    width:38px; height:38px; border-radius:10px;
+    background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.15rem; box-shadow:0 2px 8px rgba(37,99,235,.3); flex-shrink:0;
+  }
+  header h1 { font-size:1.05rem; font-weight:700; color:var(--text); letter-spacing:-.3px; }
+  .beta-tag {
+    font-family:'JetBrains Mono',monospace; font-size:.62rem; font-weight:700;
+    background:rgba(37,99,235,.1); color:var(--accent);
+    border:1px solid rgba(37,99,235,.25); padding:2px 9px; border-radius:20px; letter-spacing:.5px;
+  }
+  .header-right { display:flex; align-items:center; gap:10px; }
+  .chip {
+    display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:8px;
+    font-size:.82rem; font-family:'Noto Sans KR',sans-serif; cursor:pointer;
+    border:1px solid var(--border); background:var(--surface2); color:var(--text); transition:all .2s;
+  }
+  .chip:hover { border-color:var(--accent); background:rgba(37,99,235,.06); color:var(--accent); }
+  .chip.primary {
+    background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);
+    border-color:transparent; color:#fff; font-weight:600;
+    box-shadow:0 2px 10px rgba(37,99,235,.28);
+  }
+  .chip.primary:hover { opacity:.9; }
+  .chip.primary:disabled { opacity:.4; cursor:not-allowed; }
+  #excelInput { display:none; }
+
+  /* Stat bar */
+  #stat-bar {
+    display: none;
+    flex-direction: row;
+    justify-content: center;
+    align-items: stretch;
+    padding: 20px 32px 0;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 14px clamp(12px, 2.2vw, 36px);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background .2s, box-shadow .2s;
+    box-shadow: var(--shadow);
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-align: center;
+  }
+  .stat-card:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .stat-card:last-child  { border-radius: 0 var(--radius) var(--radius) 0; }
+  .stat-card + .stat-card { border-left: none; }
+  .stat-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg,var(--accent) 0%,var(--accent2) 100%);
+    opacity:0; transition:opacity .2s;
+  }
+  .stat-card:hover { background:var(--surface2); box-shadow:var(--glow); }
+  .stat-card:hover::before { opacity:1; }
+
+  .stat-card .lbl {
+    font-size: clamp(.65rem, 1.1vw, .82rem);
+    color: var(--text-muted); font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .stat-card .val-row {
+    display: flex; align-items: baseline; gap: 4px;
+    white-space: nowrap;
+  }
+  .stat-card .val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(1.3rem, 2.8vw, 2.1rem);
+    font-weight: 700; color: var(--accent); line-height: 1;
+    animation: countUp .5s ease-out;
+  }
+  .stat-card .sub {
+    font-size: clamp(.72rem, 1vw, .88rem);
+    color: var(--text-muted); font-weight: 500; white-space: nowrap;
+  }
+  @keyframes countUp { from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;} }
+
+  /* Empty state */
+  #empty-state {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:calc(100vh - var(--header-h) - 40px); gap:16px; color:var(--text-muted);
+  }
+  .empty-icon {
+    width:76px; height:76px; border-radius:20px; background:var(--surface);
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    font-size:2.2rem; animation:float 3s ease-in-out infinite;
+    box-shadow: var(--shadow);
+  }
+  @keyframes float { 0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);} }
+  #empty-state p { font-size:.95rem; color:var(--text-muted); }
+  #empty-state strong { color:var(--accent); }
+
+  /* Dashboard */
+  #dashboard { display:none; padding:22px 32px 60px; }
+  .section-title {
+    font-size:.76rem; font-weight:700; text-transform:uppercase; letter-spacing:1.8px;
+    color:var(--text-muted); margin-bottom:14px; display:flex; align-items:center; gap:10px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .chart-card.full { grid-column:1/-1; }
+  .chart-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    overflow:hidden; transition:border-color .2s, box-shadow .2s;
+    box-shadow: var(--shadow);
+  }
+  .chart-card:hover { border-color:rgba(37,99,235,.3); box-shadow:0 4px 20px rgba(37,99,235,.1); }
+  .chart-header {
+    padding:15px 22px 13px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px; background:var(--surface2);
+  }
+  .chart-header .indicator { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .chart-header h2 { font-size:.95rem; font-weight:700; color:var(--text); }
+  .chart-tag {
+    font-size:.74rem; font-family:'JetBrains Mono',monospace;
+    color:var(--text-muted); background:var(--surface3); padding:3px 9px;
+    border-radius:5px; border:1px solid var(--border); font-weight:600;
+  }
+
+  .chart-header-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chart-dl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 11px;
+    font-size: .75rem;
+    font-weight: 600;
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .2s ease;
+  }
+  .chart-dl-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(37,99,235,.06);
+  }
+  .chart-dl-btn.excel-btn:hover {
+    color: var(--accent2);
+    border-color: var(--accent2);
+    background: rgba(5,150,105,.06);
+  }
+
+  .chart-body { padding:18px 20px; }
+  .chart-div        { width:100%; height:clamp(300px,36vw,450px); }
+  .chart-div.tall   { height:clamp(320px,38vw,480px); }
+  .chart-div.race   { height:clamp(380px,42vw,520px); }
+  .chart-div.month  { height:clamp(280px,32vw,400px); }
+
+  /* 차트 좌우 스크롤 래퍼: 모바일에서 항목이 많은 차트가 눌려 보이지 않도록
+     내부 차트에 최소 폭을 부여하고, 이 래퍼가 대신 가로 스크롤됨 (표 스크롤과 동일한 방식) */
+  .chart-scroll-x {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chart-scroll-x .chart-div { flex-shrink: 0; }
+  .mobile-scroll-hint {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    font-size: .74rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    padding: 0 20px 10px;
+  }
+
+  /* 차트 데이터 표 스타일 */
+  .chart-table-wrap {
+    margin-top: 14px;
+    max-height: 220px;
+    overflow-y: auto;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .chart-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .8rem;
+    text-align: center;
+  }
+  .chart-data-table th {
+    background: var(--surface2);
+    color: var(--text);
+    padding: 8px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .chart-data-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .chart-data-table tr:last-child td { border-bottom: none; }
+  .chart-data-table tr:nth-child(even) { background: rgba(244,247,251,.6); }
+  .chart-data-table .num-col { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+
+  /* Race Controls */
+  .race-controls {
+    display:flex; align-items:center; gap:10px; padding:10px 22px 13px; flex-wrap:wrap;
+    border-bottom:1px solid var(--border); background:var(--surface2);
+  }
+  .race-btn {
+    display:inline-flex; align-items:center; gap:5px; padding:6px 16px;
+    border-radius:7px; font-size:.82rem; font-family:'Noto Sans KR',sans-serif;
+    cursor:pointer; border:1px solid var(--border); background:var(--surface);
+    color:var(--text); transition:all .18s; font-weight:500;
+  }
+  .race-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(37,99,235,.06); }
+  .race-btn.active { background:rgba(37,99,235,.1); border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .race-month-label {
+    font-family:'JetBrains Mono',monospace; font-size:.88rem; font-weight:700;
+    color:var(--accent3); padding:4px 14px; border-radius:7px;
+    background:rgba(217,119,6,.08); border:1px solid rgba(217,119,6,.3);
+    min-width:80px; text-align:center;
+  }
+  .race-speed-label { font-size:.78rem; color:var(--text-muted); font-weight:500; }
+  .race-speed-select {
+    background:var(--surface); border:1px solid var(--border); color:var(--text);
+    border-radius:6px; padding:5px 10px; font-size:.78rem;
+    font-family:'Noto Sans KR',sans-serif; cursor:pointer;
+  }
+
+  /* Legend */
+  .legend-row { display:flex; align-items:center; gap:16px; padding:9px 22px 12px; flex-wrap:wrap; border-bottom:1px solid var(--border); background:var(--surface2); }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:.82rem; color:var(--text); font-weight:600; }
+  .legend-dot { width:10px; height:10px; border-radius:3px; }
+
+  /* Plan panel */
+  .plan-panel { margin-bottom:18px; }
+  .plan-groups { display:flex; gap:28px; flex-wrap:wrap; margin-bottom:16px; }
+  .plan-group { flex:1; min-width:260px; }
+  .plan-group-title {
+    font-size:.82rem; font-weight:700; color:var(--text); margin-bottom:10px;
+    padding-bottom:6px; border-bottom:2px solid var(--border); display:flex; align-items:center; gap:8px;
+  }
+  .plan-group-title .dot { width:8px; height:8px; border-radius:50%; }
+  .plan-fields { display:flex; flex-direction:column; gap:8px; }
+  .plan-field {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 12px;
+  }
+  .plan-field label { font-size:.85rem; color:var(--text); font-weight:500; }
+  .plan-field .plan-input-wrap { display:flex; align-items:center; gap:6px; }
+  .plan-field input {
+    width:80px; text-align:right; font-family:'JetBrains Mono',monospace; font-size:.92rem;
+    padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text);
+  }
+  .plan-field input:focus { outline:none; border-color:var(--accent); box-shadow:var(--glow); }
+  .plan-field .unit { font-size:.78rem; color:var(--text-muted); }
+  .plan-actions { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .plan-apply-btn {
+    padding:9px 24px; border-radius:8px; font-size:.85rem; font-weight:700; cursor:pointer;
+    border:1px solid transparent; color:#fff;
+    background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);
+    box-shadow:0 2px 10px rgba(37,99,235,.28); transition:opacity .2s;
+  }
+  .plan-apply-btn:hover { opacity:.9; }
+  .plan-total { font-size:.85rem; color:var(--text-muted); font-family:'JetBrains Mono',monospace; font-weight:600; }
+
+  /* 드래그앤드롭 업로드 오버레이 */
+  .drop-overlay {
+    display:none; position:fixed; inset:0; z-index:500;
+    align-items:center; justify-content:center;
+    background:rgba(37,99,235,.10); backdrop-filter:blur(2px);
+    border:4px dashed var(--accent); pointer-events:none;
+  }
+  .drop-overlay.active { display:flex; }
+  .drop-overlay-inner {
+    background:#fff; padding:26px 42px; border-radius:16px;
+    font-size:1.15rem; font-weight:700; color:var(--accent);
+    box-shadow:var(--shadow); display:flex; align-items:center; gap:12px;
+  }
+  #empty-state.drag-hover .empty-icon { border-color:var(--accent); box-shadow:var(--glow); }
+  #empty-state.drag-hover p { color:var(--accent); }
+
+  .chart-dl-btn.combo-btn:hover {
+    color:#7c3aed; border-color:#7c3aed; background:rgba(124,58,237,.06);
+  }
+
+  ::-webkit-scrollbar { width:5px; height:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  @media (max-width:900px) {
+    .charts-grid { grid-template-columns:1fr; }
+    .chart-card.full { grid-column:auto; }
+    #stat-bar { padding:14px 16px 0; }
+    .stat-card { padding:12px clamp(8px,2vw,20px); }
+    #dashboard { padding:16px 16px 40px; }
+    header { padding:0 16px; }
+    header h1 { display:none; }
+    .plan-groups { flex-direction:column; gap:16px; }
+    .mobile-scroll-hint { display:flex; }
+  }
+  @media (max-width:520px) {
+    #stat-bar { padding:10px 10px 0; }
+    .stat-card { padding:10px 8px; }
+    #dashboard { padding:12px 12px 32px; }
+    .chip span { display:none; }
+    .chart-dl-btn span { display:none; }
+  }
+
+/* BI 스타일 */
+body{background:#eaeaea;color:#252423}
+header{background:#fff;border-bottom:1px solid #d6d6d6;min-height:56px;height:auto}header h1{color:#252423;-webkit-text-fill-color:#252423;font-size:18px}
+header .chip{color:#252423;border-color:#c8c6c4;border-radius:4px}header .chip.primary{background:#f2c811;border-color:#f2c811}
+#slicers{display:none;gap:16px;flex-wrap:wrap;max-width:1440px;margin:0 auto;padding:12px 12px 0;font-size:13px}
+#slicers select,#slicers button{margin-left:6px;padding:5px 10px;border:1px solid #c8c6c4;border-radius:4px;background:#fff;color:#252423}
+#stat-bar{grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 12px 0}
+#stat-bar .stat-card{border:0!important;border-radius:4px!important;align-items:center;text-align:center;padding:12px 6px}
+#stat-bar .val{font-size:28px}
+#dashboard{padding:8px 12px 24px}
+.bi-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.tile{min-width:0;display:flex;flex-direction:column}.tile>.chart-card{flex:1;margin:0;border:0;border-radius:4px}
+.t4{grid-column:span 4}.t6{grid-column:span 6}.t8{grid-column:span 8}.t12{grid-column:span 12}
+.chart-header{padding:8px 12px;border:0;flex-wrap:wrap;background:#fff}.chart-header h2{font-size:14px}
+.chart-body{padding:6px 10px}.chart-dl-btn{border:0;background:none;color:#605e5c;font-size:11px;padding:3px 5px}.chart-dl-btn span{font-size:11px}
+#chart1,#chart2,#chart3,#chart4{height:320px!important}#chart5{height:320px!important}#chart6{height:380px!important}
+@media(max-width:1000px){.tile{grid-column:span 12}#stat-bar{grid-template-columns:repeat(2,1fr)}}
+
+body{background:#f4f4fb;color:#1e1b3a}
+header{background:#1e1b4b;border:0}header h1{color:#fff;-webkit-text-fill-color:#fff}header .chip{color:#fff;border-color:#ffffff55}header .chip.primary{background:#fff;color:#1e1b4b;border-color:#fff}
+#stat-bar{background:#1e1b4b;max-width:none;padding:4px 16px 20px;gap:0}
+#stat-bar .stat-card{background:transparent;border-left:1px solid #ffffff26!important;border-radius:0!important}
+#stat-bar .lbl,#stat-bar .sub{color:#c7c9f5}#stat-bar .val{color:#fff;-webkit-text-fill-color:#fff;font-size:34px}
+#dashboard{padding-top:16px}.bi-grid{gap:16px}.tile>.chart-card{border-radius:16px}.chart-header h2{font-size:16px}
+.tile:nth-child(3){order:1;grid-column:span 12}.tile:nth-child(4){order:2;grid-column:span 12}
+.tile:nth-child(1){order:3;grid-column:span 8}.tile:nth-child(2){order:4;grid-column:span 4}
+.tile:nth-child(5){order:5;grid-column:span 7}.tile:nth-child(6){order:6;grid-column:span 5}.tile:nth-child(7){order:7}
+#chart6{height:460px!important}#chart3{height:460px!important}
+@media(max-width:1000px){#dashboard .tile{grid-column:span 12}}
+#dashboard .tile:nth-child(5),#dashboard .tile:nth-child(6){grid-column:span 12}#chart6{height:600px!important}
+header label.chip[for="excelInput"]{background:#f2c811;border-color:#f2c811;color:#1e1b4b;font-weight:700}
+header label.chip[for="excelInput"]:hover{background:#ffd93d;color:#1e1b4b}
+#etcBox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.etc-item{display:flex;gap:10px;border:1px solid #c7c9e8;background:#f4f4fb;border-radius:8px;padding:8px 14px}.etc-item b{font-size:16px}
+.bg-pick{font-size:11px;display:inline-flex;align-items:center;gap:4px}.bg-pick input{width:30px;height:22px;padding:0;border:0;background:none}
+#dashboard .tile:nth-child(5){grid-column:span 8}#dashboard .tile:nth-child(6){grid-column:span 4}
+#chart3{height:600px!important}
+@media(max-width:1000px){#dashboard .tile:nth-child(5),#dashboard .tile:nth-child(6){grid-column:span 12}#chart3{height:380px!important}}
+header,#stat-bar{background:var(--th-dark,#1e1b4b)!important}.etc-item{background:var(--th-soft,#f4f4fb);border-color:var(--th-mid,#c7c9e8)}
+header label.chip[for="excelInput"]{background:#f2c811;border-color:#f2c811;color:#1e1b4b;font-weight:700}
+header label.chip[for="excelInput"]:hover{background:#ffd93d;color:#1e1b4b}
+#etcBox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.etc-item{display:flex;gap:10px;border:1px solid #c7c9e8;background:#f4f4fb;border-radius:8px;padding:8px 14px}.etc-item b{font-size:16px}
+.bg-pick{font-size:11px;display:inline-flex;align-items:center;gap:4px}.bg-pick input{width:30px;height:22px;padding:0;border:0;background:none}
+#dashboard .tile:nth-child(5){grid-column:span 8}#dashboard .tile:nth-child(6){grid-column:span 4}
+#chart3{height:600px!important}
+@media(max-width:1000px){#dashboard .tile:nth-child(5),#dashboard .tile:nth-child(6){grid-column:span 12}#chart3{height:380px!important}}
+</style></head><body><header><div class="header-left"><h1>2026년 표창 발급 실적 대시보드</h1></div></header><div id="stat-bar" style="display: flex;">
+  <div class="stat-card">
+    <div class="lbl">전체 인원</div>
+    <div class="val-row"><span class="val" id="s-total">614</span><span class="sub">명</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="lbl">소속 기관 수</div>
+    <div class="val-row"><span class="val" id="s-orgs">27</span><span class="sub">개 기관</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="lbl">계급 종류</div>
+    <div class="val-row"><span class="val" id="s-ranks">21</span><span class="sub">개 계급</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="lbl">표창 유형 수</div>
+    <div class="val-row"><span class="val" id="s-funcs">6</span><span class="sub">개 항목</span></div>
+  </div>
+<div class="stat-card"><div class="lbl">목표 달성률</div><div class="val-row"><span class="val" id="s-rate">94%</span><span class="sub"></span></div></div>
+<div class="stat-card"><div class="lbl">최다 발급 월</div><div class="val-row"><span class="val" id="s-peak">12월</span><span class="sub"></span></div></div>
+</div><div id="dashboard" style="display: block;"><div class="bi-grid"><div class="tile t8"><div class="chart-card">
+      <div class="chart-header">
+        <span class="indicator" style="background:#7c3aed;box-shadow:0 0 6px #7c3aed66"></span>
+        <h2>월별 발급 현황</h2>
+        
+        <div class="chart-header-actions"><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table4Wrap', '월별_발급_현황_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart4', '월별_발급_현황')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '월별_발급_현황_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="chart-body">
+        <div class="chart-scroll-x">
+          <div id="chart4" class="chart-div month" _echarts_instance_="ec_1798616556378" style="user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative;"><div style="position: relative; width: 1007px; height: 320px; padding: 0px; margin: 0px; border-width: 0px;"><canvas data-zr-dom-id="zr_0" width="1007" height="320" style="position: absolute; left: 0px; top: 0px; width: 1007px; height: 320px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class=""></div></div>
+        </div>
+        <div class="mobile-scroll-hint">↔ 옆으로 스크롤하면 전체 월을 볼 수 있어요</div>
+        <div class="chart-table-wrap" id="table4Wrap"><table class="chart-data-table"><thead><tr><th>1월</th><th>2월</th><th>3월</th><th>4월</th><th>5월</th><th>6월</th><th>7월</th><th>8월</th><th>9월</th><th>10월</th><th>11월</th><th>12월</th><th>합계</th></tr></thead><tbody><tr><td class="num-col">0건</td><td class="num-col">5건</td><td class="num-col">41건</td><td class="num-col">31건</td><td class="num-col">88건</td><td class="num-col">21건</td><td class="num-col">61건</td><td class="num-col">38건</td><td class="num-col">40건</td><td class="num-col">99건</td><td class="num-col">64건</td><td class="num-col">126건</td><td class="num-col" style="font-weight:700;color:var(--accent);">614건</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t4"><div class="chart-card">
+      <div class="chart-header">
+        <span class="indicator" style="background:#059669;box-shadow:0 0 6px #05966966"></span>
+        <h2>추천기능별 실적</h2>
+        
+        <div class="chart-header-actions"><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table2Wrap', '추천기능별_비율_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart2', '추천기능별_비율')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '추천기능별_비율_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="chart-body">
+        <div id="chart2" class="chart-div tall" _echarts_instance_="ec_1798616556376" style="user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative;"><div style="position: relative; width: 486px; height: 320px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="486" height="320" style="position: absolute; left: 0px; top: 0px; width: 486px; height: 320px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class=""></div></div>
+        <div class="chart-table-wrap" id="table2Wrap"><table class="chart-data-table"><thead><tr><th>구분</th><th>정기표창</th><th>총괄과</th><th>정책과</th><th>범예과</th><th>여청과</th><th>교통과</th><th>합계</th></tr></thead><tbody><tr><td style="font-weight:700;">발급 건수</td><td class="num-col">170건</td><td class="num-col">95건</td><td class="num-col">60건</td><td class="num-col">160건</td><td class="num-col">60건</td><td class="num-col">69건</td><td class="num-col" style="font-weight:700;color:var(--accent);">614건</td></tr><tr><td style="font-weight:700;">비율 (%)</td><td class="num-col">27.7%</td><td class="num-col">15.5%</td><td class="num-col">9.8%</td><td class="num-col">26.1%</td><td class="num-col">9.8%</td><td class="num-col">11.2%</td><td class="num-col" style="font-weight:700;color:var(--accent);">100.0%</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t6"><div class="chart-card full">
+      <div class="chart-header">
+        <span class="indicator" style="background:#ea580c;box-shadow:0 0 6px #ea580c66"></span>
+        <h2>추천기능별 목표 달성률</h2>
+        
+        <div class="chart-header-actions"><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table5Wrap', '추천기능별_실적_vs_목표_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart5', '추천기능별_실적_vs_목표')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '추천기능별_실적_vs_목표_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="legend-dot" style="background:#ea580c"></div>목표(건)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2563eb"></div>실적(건)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#059669"></div>달성률(%)</div>
+      </div>
+      <div class="chart-body">
+        <div class="chart-scroll-x">
+          <div id="chart5" class="chart-div tall" _echarts_instance_="ec_1798616556379" style="height: 380px !important; min-width: 0px !important; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative;"><div style="position: relative; width: 1529px; height: 380px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="1529" height="380" style="position: absolute; left: 0px; top: 0px; width: 1529px; height: 380px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font: 14px / 21px &quot;Microsoft YaHei&quot;; padding: 10px; top: 0px; left: 0px; transform: translate3d(1216px, 156px, 0px); border-color: rgb(15, 157, 118); pointer-events: none; visibility: hidden; opacity: 0;">여청과: 60 / 60건</div></div>
+        </div>
+        <div class="mobile-scroll-hint">↔ 옆으로 스크롤하면 전체 항목을 볼 수 있어요</div>
+        <div class="chart-table-wrap" id="table5Wrap"><table class="chart-data-table"><thead><tr><th>구분</th><th>정기표창</th><th>총괄과</th><th>정책과</th><th>범예과</th><th>여청과</th><th>교통과</th><th>합계</th></tr></thead><tbody><tr><td style="font-weight:700;">목표 (건)</td><td class="num-col">170건</td><td class="num-col">100건</td><td class="num-col">90건</td><td class="num-col">160건</td><td class="num-col">60건</td><td class="num-col">70건</td><td class="num-col" style="font-weight:700;">650건</td></tr><tr><td style="font-weight:700;">실적 (건)</td><td class="num-col">170건</td><td class="num-col">95건</td><td class="num-col">60건</td><td class="num-col">160건</td><td class="num-col">60건</td><td class="num-col">69건</td><td class="num-col" style="font-weight:700;color:var(--accent);">614건</td></tr><tr><td style="font-weight:700;">달성률 (%)</td><td class="num-col" style="color:#059669;">100%</td><td class="num-col" style="color:#ea580c;">95%</td><td class="num-col" style="color:#ea580c;">67%</td><td class="num-col" style="color:#059669;">100%</td><td class="num-col" style="color:#059669;">100%</td><td class="num-col" style="color:#ea580c;">99%</td><td class="num-col" style="font-weight:700;color:#ea580c;">94%</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t6"><div class="chart-card">
+      <div class="chart-header">
+        <span class="indicator" style="background:#2563eb;box-shadow:0 0 6px #2563eb66"></span>
+        <h2>소속 × 월 발급 히트맵</h2>
+        
+        <div class="chart-header-actions"><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table1Wrap', '소속별_월간_누적_실적_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart1', '소속별_월간_누적_실적_레이스')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '소속별_월간_누적_실적_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="race-controls">
+        <button class="race-btn" id="racePlay" onclick="raceToggle()">▶ 재생</button>
+        <button class="race-btn" onclick="raceRestart()">⟳ 처음부터</button>
+        <span class="race-month-label" id="raceMonthLabel">-</span>
+        <span class="race-speed-label">속도</span>
+        <select class="race-speed-select" id="raceSpeed" onchange="raceChangeSpeed()">
+          <option value="1800">느리게</option>
+          <option value="1100" selected="">보통</option>
+          <option value="600">빠르게</option>
+          <option value="300">매우 빠르게</option>
+        </select>
+      </div>
+      <div class="chart-body">
+        <div class="chart-scroll-x">
+          <div id="chart1" class="chart-div race" _echarts_instance_="ec_1798616556375" style="height: 808px !important; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative;"><div style="position: relative; width: 1529px; height: 808px; padding: 0px; margin: 0px; border-width: 0px; cursor: pointer;"><canvas data-zr-dom-id="zr_0" width="1529" height="808" style="position: absolute; left: 0px; top: 0px; width: 1529px; height: 808px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font: 14px / 21px &quot;Microsoft YaHei&quot;; padding: 10px; top: 0px; left: 0px; transform: translate3d(1034px, 556px, 0px); border-color: rgb(225, 238, 252); pointer-events: none; visibility: hidden; opacity: 0;">고성경찰서 8월: 1건</div></div>
+        </div>
+        <div class="mobile-scroll-hint">↔ 옆으로 스크롤하면 전체 소속을 볼 수 있어요</div>
+        <div class="chart-table-wrap" id="table1Wrap"><table class="chart-data-table"><thead><tr><th>순위</th><th>소속 기관</th><th>누적 발급 건수</th></tr></thead><tbody><tr><td class="num-col">1</td><td>경상남도경찰청</td><td class="num-col">82건</td></tr><tr><td class="num-col">2</td><td>진주경찰서</td><td class="num-col">42건</td></tr><tr><td class="num-col">3</td><td>창원중부경찰서</td><td class="num-col">40건</td></tr><tr><td class="num-col">4</td><td>거제경찰서</td><td class="num-col">33건</td></tr><tr><td class="num-col">5</td><td>진해경찰서</td><td class="num-col">33건</td></tr><tr><td class="num-col">6</td><td>창원서부경찰서</td><td class="num-col">32건</td></tr><tr><td class="num-col">7</td><td>김해중부경찰서</td><td class="num-col">30건</td></tr><tr><td class="num-col">8</td><td>양산경찰서</td><td class="num-col">29건</td></tr><tr><td class="num-col">9</td><td>통영경찰서</td><td class="num-col">26건</td></tr><tr><td class="num-col">10</td><td>마산중부경찰서</td><td class="num-col">25건</td></tr><tr><td class="num-col">11</td><td>마산동부경찰서</td><td class="num-col">23건</td></tr><tr><td class="num-col">12</td><td>김해서부경찰서</td><td class="num-col">23건</td></tr><tr><td class="num-col">13</td><td>사천경찰서</td><td class="num-col">20건</td></tr><tr><td class="num-col">14</td><td>합천경찰서</td><td class="num-col">19건</td></tr><tr><td class="num-col">15</td><td>의령경찰서</td><td class="num-col">19건</td></tr><tr><td class="num-col">16</td><td>밀양경찰서</td><td class="num-col">17건</td></tr><tr><td class="num-col">17</td><td>창녕경찰서</td><td class="num-col">16건</td></tr><tr><td class="num-col">18</td><td>함안경찰서</td><td class="num-col">16건</td></tr><tr><td class="num-col">19</td><td>고성경찰서</td><td class="num-col">15건</td></tr><tr><td class="num-col">20</td><td>하동경찰서</td><td class="num-col">15건</td></tr><tr><td class="num-col">21</td><td>함양경찰서</td><td class="num-col">15건</td></tr><tr><td class="num-col">22</td><td>산청경찰서</td><td class="num-col">15건</td></tr><tr><td class="num-col">23</td><td>남해경찰서</td><td class="num-col">13건</td></tr><tr><td class="num-col">24</td><td>거창경찰서</td><td class="num-col">12건</td></tr><tr><td class="num-col">25</td><td>기타</td><td class="num-col">3건</td></tr><tr><td class="num-col">26</td><td>경상남도자치경찰위원회</td><td class="num-col">1건</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t8"><div class="chart-card full">
+      <div class="chart-header">
+        <span class="indicator" style="background:#0d9488;box-shadow:0 0 6px #0d948866"></span>
+        <h2>소속·소속상세별 표창 실적 (경남 지도)</h2>
+        <div class="chart-header-actions"><label class="bg-pick">배경색 <input type="color" value="#ffffff" onchange="var e=document.getElementById('chart6');e.setAttribute('data-bg',this.value);var c=echarts.getInstanceByDom(e);if(c)c.setOption({backgroundColor:this.value});"></label><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table6Wrap', '소속_소속상세별_표창실적_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart6', '소속_소속상세별_표창실적')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '소속_소속상세별_표창실적_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="chart-body">
+        <div id="chart6Summary" class="org-tree-summary"><div class="org-tree-kpi"><div class="kpi-label">전체 표창 실적</div><div class="kpi-value">614<span class="kpi-unit">건</span></div></div><div class="org-tree-kpi"><div class="kpi-label">소속 수</div><div class="kpi-value">27<span class="kpi-unit">개</span></div></div><div class="org-tree-kpi"><div class="kpi-label">소속상세 수</div><div class="kpi-value">190<span class="kpi-unit">개</span></div></div></div>
+        <div class="org-tree-guide">소속 항목을 클릭하면 해당 소속의 계·팀 실적이 펼쳐집니다. 다시 클릭하면 접힙니다.</div>
+        <div style="font-size:11px;color:#5a6780">경계: 통계청 SGIS, vuski/admdongkor(2026.7.1) · 행정구역 기준 근사 지도 (의창구 사림·용·퇴촌동은 실제 창원중부 관할)</div><div id="etcBox"><strong>지도 외 소속</strong><div class="etc-item"><span>경상남도경찰청</span><b>82건</b></div><div class="etc-item"><span>함안군</span><b>2건</b></div><div class="etc-item"><span>통영 신세계 운전전문학원</span><b>1건</b></div><div class="etc-item"><span>경상남도자치경찰위원회</span><b>1건</b></div></div><div id="chart6" class="chart-div tall org-tree-chart" _echarts_instance_="ec_1798616556380" style="user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); height: 900px; position: relative;"><div style="position: relative; width: 1005px; height: 598px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="1005" height="598" style="position: absolute; left: 0px; top: 0px; width: 1005px; height: 598px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font: 14px / 21px &quot;Microsoft YaHei&quot;; padding: 10px; top: 0px; left: 0px; transform: translate3d(499px, 141px, 0px); border-color: rgb(182, 214, 247); pointer-events: none; visibility: hidden; opacity: 0;">고성: 15건<br><b>고성경찰서 15건</b><br>· 생활안전교통과 5건<br>· 공룡지구대 3건<br>· 범죄예방대응과 2건<br>· 하이파출소 2건<br>· 범죄예방계 1건<br>· 회화파출소 1건<br>· 거류파출소 1건</div></div>
+        <div class="chart-table-wrap" id="table6Wrap"><table class="chart-data-table"><thead><tr><th>소속</th><th>소속상세</th><th>표창 실적(건)</th></tr></thead><tbody><tr><td>경상남도경찰청</td><td>범죄예방대응과</td><td class="num-col">19</td></tr><tr><td>경상남도경찰청</td><td>여성청소년과</td><td class="num-col">15</td></tr><tr><td>경상남도경찰청</td><td>광역예방순찰대</td><td class="num-col">14</td></tr><tr><td>경상남도경찰청</td><td>교통과</td><td class="num-col">13</td></tr><tr><td>경상남도경찰청</td><td>112치안종합상황실</td><td class="num-col">6</td></tr><tr><td>경상남도경찰청</td><td>경찰특공대</td><td class="num-col">3</td></tr><tr><td>경상남도경찰청</td><td>경무기획정보화장비과</td><td class="num-col">3</td></tr><tr><td>경상남도경찰청</td><td>제4기동대</td><td class="num-col">2</td></tr><tr><td>경상남도경찰청</td><td>청문감사인권담당관</td><td class="num-col">2</td></tr><tr><td>경상남도경찰청</td><td>형사과</td><td class="num-col">1</td></tr><tr><td>경상남도경찰청</td><td>직할대</td><td class="num-col">1</td></tr><tr><td>경상남도경찰청</td><td>경비과</td><td class="num-col">1</td></tr><tr><td>경상남도경찰청</td><td>제2기동대</td><td class="num-col">1</td></tr><tr><td>경상남도경찰청</td><td>제3기동대</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>여성청소년과</td><td class="num-col">8</td></tr><tr><td>진주경찰서</td><td>경비교통과</td><td class="num-col">7</td></tr><tr><td>진주경찰서</td><td>하대지구대</td><td class="num-col">5</td></tr><tr><td>진주경찰서</td><td>범죄예방대응과</td><td class="num-col">5</td></tr><tr><td>진주경찰서</td><td>진양호지구대</td><td class="num-col">3</td></tr><tr><td>진주경찰서</td><td>상대지구대</td><td class="num-col">2</td></tr><tr><td>진주경찰서</td><td>비봉지구대</td><td class="num-col">2</td></tr><tr><td>진주경찰서</td><td>일반성파출소</td><td class="num-col">2</td></tr><tr><td>진주경찰서</td><td>개양파출소</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>문산파출소</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>실종팀</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>교통과</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>청문감사인권관</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>수사과</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>형사과</td><td class="num-col">1</td></tr><tr><td>진주경찰서</td><td>금산파출소</td><td class="num-col">1</td></tr><tr><td>창원중부경찰서</td><td>교통과</td><td class="num-col">10</td></tr><tr><td>창원중부경찰서</td><td>여성청소년과</td><td class="num-col">9</td></tr><tr><td>창원중부경찰서</td><td>중앙파출소</td><td class="num-col">5</td></tr><tr><td>창원중부경찰서</td><td>신월지구대</td><td class="num-col">5</td></tr><tr><td>창원중부경찰서</td><td>범죄예방대응과</td><td class="num-col">5</td></tr><tr><td>창원중부경찰서</td><td>사파파출소</td><td class="num-col">2</td></tr><tr><td>창원중부경찰서</td><td>신촌파출소</td><td class="num-col">2</td></tr><tr><td>창원중부경찰서</td><td>반송파출소</td><td class="num-col">1</td></tr><tr><td>창원중부경찰서</td><td>청문감사인권관</td><td class="num-col">1</td></tr><tr><td>진해경찰서</td><td>여성청소년과</td><td class="num-col">10</td></tr><tr><td>진해경찰서</td><td>교통과</td><td class="num-col">7</td></tr><tr><td>진해경찰서</td><td>범죄예방대응과</td><td class="num-col">5</td></tr><tr><td>진해경찰서</td><td>용원지구대</td><td class="num-col">3</td></tr><tr><td>진해경찰서</td><td>덕산지구대</td><td class="num-col">2</td></tr><tr><td>진해경찰서</td><td>충무파출소</td><td class="num-col">2</td></tr><tr><td>진해경찰서</td><td>범죄예방계</td><td class="num-col">1</td></tr><tr><td>진해경찰서</td><td>치안정보과</td><td class="num-col">1</td></tr><tr><td>진해경찰서</td><td>자은파출소</td><td class="num-col">1</td></tr><tr><td>진해경찰서</td><td>웅동파출소</td><td class="num-col">1</td></tr><tr><td>거제경찰서</td><td>여성청소년과</td><td class="num-col">10</td></tr><tr><td>거제경찰서</td><td>교통과</td><td class="num-col">7</td></tr><tr><td>거제경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>거제경찰서</td><td>신현지구대</td><td class="num-col">3</td></tr><tr><td>거제경찰서</td><td>옥포지구대</td><td class="num-col">3</td></tr><tr><td>거제경찰서</td><td>연초파출소</td><td class="num-col">2</td></tr><tr><td>거제경찰서</td><td>장승포지구대</td><td class="num-col">2</td></tr><tr><td>거제경찰서</td><td>범죄예방질서계</td><td class="num-col">1</td></tr><tr><td>거제경찰서</td><td>장평지구대</td><td class="num-col">1</td></tr><tr><td>창원서부경찰서</td><td>교통과</td><td class="num-col">9</td></tr><tr><td>창원서부경찰서</td><td>여성청소년과</td><td class="num-col">8</td></tr><tr><td>창원서부경찰서</td><td>의창파출소</td><td class="num-col">4</td></tr><tr><td>창원서부경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>창원서부경찰서</td><td>명곡지구대</td><td class="num-col">3</td></tr><tr><td>창원서부경찰서</td><td>동읍파출소</td><td class="num-col">2</td></tr><tr><td>창원서부경찰서</td><td>팔용파출소</td><td class="num-col">2</td></tr><tr><td>김해중부경찰서</td><td>여성청소년과</td><td class="num-col">7</td></tr><tr><td>김해중부경찰서</td><td>교통과</td><td class="num-col">7</td></tr><tr><td>김해중부경찰서</td><td>중앙지구대</td><td class="num-col">5</td></tr><tr><td>김해중부경찰서</td><td>연지지구대</td><td class="num-col">4</td></tr><tr><td>김해중부경찰서</td><td>왕릉지구대</td><td class="num-col">3</td></tr><tr><td>김해중부경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>김해중부경찰서</td><td>범죄예방질서계</td><td class="num-col">1</td></tr><tr><td>김해중부경찰서</td><td>신어지구대</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>여성청소년과</td><td class="num-col">6</td></tr><tr><td>양산경찰서</td><td>범죄예방대응과</td><td class="num-col">6</td></tr><tr><td>양산경찰서</td><td>경비교통과</td><td class="num-col">6</td></tr><tr><td>양산경찰서</td><td>삼성파출소</td><td class="num-col">3</td></tr><tr><td>양산경찰서</td><td>하북파출소</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>범죄예방계</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>물금지구대</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>중앙파출소</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>교통과</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>여성청소년수사팀</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>증산파출소</td><td class="num-col">1</td></tr><tr><td>양산경찰서</td><td>평산파출소</td><td class="num-col">1</td></tr><tr><td>통영경찰서</td><td>여성청소년과</td><td class="num-col">9</td></tr><tr><td>통영경찰서</td><td>교통과</td><td class="num-col">5</td></tr><tr><td>통영경찰서</td><td>북신지구대</td><td class="num-col">4</td></tr><tr><td>통영경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>통영경찰서</td><td>광도지구대</td><td class="num-col">2</td></tr><tr><td>통영경찰서</td><td>경 무 과</td><td class="num-col">1</td></tr><tr><td>통영경찰서</td><td>중앙지구대</td><td class="num-col">1</td></tr><tr><td>통영경찰서</td><td>경비안보과</td><td class="num-col">1</td></tr><tr><td>통영경찰서</td><td>산양파출소</td><td class="num-col">1</td></tr><tr><td>마산중부경찰서</td><td>여성청소년과</td><td class="num-col">8</td></tr><tr><td>마산중부경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>마산중부경찰서</td><td>남성파출소</td><td class="num-col">4</td></tr><tr><td>마산중부경찰서</td><td>교통과</td><td class="num-col">3</td></tr><tr><td>마산중부경찰서</td><td>신마산지구대</td><td class="num-col">2</td></tr><tr><td>마산중부경찰서</td><td>오동파출소</td><td class="num-col">2</td></tr><tr><td>마산중부경찰서</td><td>교 통 과</td><td class="num-col">1</td></tr><tr><td>마산중부경찰서</td><td>교방파출소</td><td class="num-col">1</td></tr><tr><td>마산동부경찰서</td><td>교통과</td><td class="num-col">5</td></tr><tr><td>마산동부경찰서</td><td>삼계파출소</td><td class="num-col">4</td></tr><tr><td>마산동부경찰서</td><td>합성지구대</td><td class="num-col">4</td></tr><tr><td>마산동부경찰서</td><td>여성청소년과</td><td class="num-col">3</td></tr><tr><td>마산동부경찰서</td><td>석전파출소</td><td class="num-col">3</td></tr><tr><td>마산동부경찰서</td><td>양덕지구대</td><td class="num-col">2</td></tr><tr><td>마산동부경찰서</td><td>범죄예방대응과</td><td class="num-col">1</td></tr><tr><td>마산동부경찰서</td><td>산호파출소</td><td class="num-col">1</td></tr><tr><td>김해서부경찰서</td><td>여성청소년과</td><td class="num-col">6</td></tr><tr><td>김해서부경찰서</td><td>교통과</td><td class="num-col">6</td></tr><tr><td>김해서부경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>김해서부경찰서</td><td>장유지구대</td><td class="num-col">2</td></tr><tr><td>김해서부경찰서</td><td>율하파출소</td><td class="num-col">2</td></tr><tr><td>김해서부경찰서</td><td>진영파출소</td><td class="num-col">1</td></tr><tr><td>김해서부경찰서</td><td>한림파출소</td><td class="num-col">1</td></tr><tr><td>김해서부경찰서</td><td>진례파출소</td><td class="num-col">1</td></tr><tr><td>사천경찰서</td><td>여성청소년과</td><td class="num-col">6</td></tr><tr><td>사천경찰서</td><td>교통과</td><td class="num-col">5</td></tr><tr><td>사천경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>사천경찰서</td><td>곤양파출소</td><td class="num-col">3</td></tr><tr><td>사천경찰서</td><td>범죄예방계</td><td class="num-col">1</td></tr><tr><td>사천경찰서</td><td>삼천포지구대</td><td class="num-col">1</td></tr><tr><td>합천경찰서</td><td>생활안전교통과</td><td class="num-col">8</td></tr><tr><td>합천경찰서</td><td>범죄예방대응과</td><td class="num-col">4</td></tr><tr><td>합천경찰서</td><td>동부파출소</td><td class="num-col">2</td></tr><tr><td>합천경찰서</td><td>중부지구대</td><td class="num-col">2</td></tr><tr><td>합천경찰서</td><td>삼가파출소</td><td class="num-col">2</td></tr><tr><td>합천경찰서</td><td>가야파출소</td><td class="num-col">1</td></tr><tr><td>의령경찰서</td><td>생활안전교통과</td><td class="num-col">6</td></tr><tr><td>의령경찰서</td><td>범죄예방대응과</td><td class="num-col">6</td></tr><tr><td>의령경찰서</td><td>중부지구대</td><td class="num-col">3</td></tr><tr><td>의령경찰서</td><td>부림파출소</td><td class="num-col">2</td></tr><tr><td>의령경찰서</td><td>정곡파출소</td><td class="num-col">1</td></tr><tr><td>의령경찰서</td><td>칠곡파출소</td><td class="num-col">1</td></tr><tr><td>밀양경찰서</td><td>범죄예방대응과</td><td class="num-col">6</td></tr><tr><td>밀양경찰서</td><td>여성청소년과</td><td class="num-col">2</td></tr><tr><td>밀양경찰서</td><td>역전파출소</td><td class="num-col">2</td></tr><tr><td>밀양경찰서</td><td>교통과</td><td class="num-col">2</td></tr><tr><td>밀양경찰서</td><td>중앙지구대</td><td class="num-col">2</td></tr><tr><td>밀양경찰서</td><td>교 통 과</td><td class="num-col">1</td></tr><tr><td>밀양경찰서</td><td>산외파출소</td><td class="num-col">1</td></tr><tr><td>밀양경찰서</td><td>삼랑진파출소</td><td class="num-col">1</td></tr><tr><td>창녕경찰서</td><td>생활안전교통과</td><td class="num-col">6</td></tr><tr><td>창녕경찰서</td><td>범죄예방대응과</td><td class="num-col">3</td></tr><tr><td>창녕경찰서</td><td>남지파출소</td><td class="num-col">3</td></tr><tr><td>창녕경찰서</td><td>대합파출소</td><td class="num-col">2</td></tr><tr><td>창녕경찰서</td><td>영산지구대</td><td class="num-col">1</td></tr><tr><td>창녕경찰서</td><td>창녕읍파출소</td><td class="num-col">1</td></tr><tr><td>함안경찰서</td><td>가야지구대</td><td class="num-col">5</td></tr><tr><td>함안경찰서</td><td>생활안전교통과</td><td class="num-col">4</td></tr><tr><td>함안경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>함안경찰서</td><td>군북파출소</td><td class="num-col">2</td></tr><tr><td>함안경찰서</td><td>칠원지구대</td><td class="num-col">1</td></tr><tr><td>함안경찰서</td><td>군북지구대</td><td class="num-col">1</td></tr><tr><td>함안경찰서</td><td>형사1팀</td><td class="num-col">1</td></tr><tr><td>고성경찰서</td><td>생활안전교통과</td><td class="num-col">5</td></tr><tr><td>고성경찰서</td><td>공룡지구대</td><td class="num-col">3</td></tr><tr><td>고성경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>고성경찰서</td><td>하이파출소</td><td class="num-col">2</td></tr><tr><td>고성경찰서</td><td>범죄예방계</td><td class="num-col">1</td></tr><tr><td>고성경찰서</td><td>회화파출소</td><td class="num-col">1</td></tr><tr><td>고성경찰서</td><td>거류파출소</td><td class="num-col">1</td></tr><tr><td>함양경찰서</td><td>생활안전교통과</td><td class="num-col">5</td></tr><tr><td>함양경찰서</td><td>읍내파출소</td><td class="num-col">4</td></tr><tr><td>함양경찰서</td><td>범죄예방대응과</td><td class="num-col">3</td></tr><tr><td>함양경찰서</td><td>안의파출소</td><td class="num-col">2</td></tr><tr><td>함양경찰서</td><td>마천파출소</td><td class="num-col">1</td></tr><tr><td>산청경찰서</td><td>생활안전교통과</td><td class="num-col">6</td></tr><tr><td>산청경찰서</td><td>범죄예방대응과</td><td class="num-col">5</td></tr><tr><td>산청경찰서</td><td>신안파출소</td><td class="num-col">2</td></tr><tr><td>산청경찰서</td><td>시천파출소</td><td class="num-col">1</td></tr><tr><td>산청경찰서</td><td>경호지구대</td><td class="num-col">1</td></tr><tr><td>하동경찰서</td><td>생활안전교통과</td><td class="num-col">9</td></tr><tr><td>하동경찰서</td><td>읍내파출소</td><td class="num-col">2</td></tr><tr><td>하동경찰서</td><td>횡천파출소</td><td class="num-col">2</td></tr><tr><td>하동경찰서</td><td>진교파출소</td><td class="num-col">1</td></tr><tr><td>하동경찰서</td><td>범죄예방대응과</td><td class="num-col">1</td></tr><tr><td>남해경찰서</td><td>중앙지구대</td><td class="num-col">5</td></tr><tr><td>남해경찰서</td><td>생활안전교통과</td><td class="num-col">5</td></tr><tr><td>남해경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>남해경찰서</td><td>창선파출소</td><td class="num-col">1</td></tr><tr><td>거창경찰서</td><td>생활안전교통과</td><td class="num-col">5</td></tr><tr><td>거창경찰서</td><td>아림지구대</td><td class="num-col">4</td></tr><tr><td>거창경찰서</td><td>범죄예방대응과</td><td class="num-col">2</td></tr><tr><td>거창경찰서</td><td>원학파출소</td><td class="num-col">1</td></tr><tr><td>함안군</td><td>의회사무과</td><td class="num-col">2</td></tr><tr><td>통영 신세계 운전전문학원</td><td>소속상세 미입력</td><td class="num-col">1</td></tr><tr><td>경상남도자치경찰위원회</td><td>자치경찰정책과</td><td class="num-col">1</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t4"><div class="chart-card">
+      <div class="chart-header">
+        <span class="indicator" style="background:#d97706;box-shadow:0 0 6px #d9770666"></span>
+        <h2>계급별 분포</h2>
+        
+        <div class="chart-header-actions"><button class="chart-dl-btn" onclick="this.closest('.chart-card').classList.toggle('show-table')">표 보기</button>
+          <button class="chart-dl-btn excel-btn" onclick="downloadTableExcel('table3Wrap', '계급별_분포_표')">📊 <span>표 엑셀 다운로드</span></button>
+          <button class="chart-dl-btn" onclick="downloadChartImage('chart3', '계급별_분포')">📷 <span>차트 이미지</span></button>
+          <button class="chart-dl-btn combo-btn" onclick="downloadCombinedImage(this.closest('.chart-card'), '계급별_분포_표+차트')">🖼️ <span>표+차트 저장</span></button>
+        </div>
+      </div>
+      <div class="chart-body">
+        <div id="chart3" class="chart-div tall" _echarts_instance_="ec_1798616556377" style="user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative;"><div style="position: relative; width: 486px; height: 600px; padding: 0px; margin: 0px; border-width: 0px; cursor: default;"><canvas data-zr-dom-id="zr_0" width="486" height="600" style="position: absolute; left: 0px; top: 0px; width: 486px; height: 600px; user-select: none; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); padding: 0px; margin: 0px; border-width: 0px;"></canvas></div><div class="" style="position: absolute; display: block; border-style: solid; white-space: nowrap; z-index: 9999999; box-shadow: rgba(0, 0, 0, 0.2) 1px 2px 10px; transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s cubic-bezier(0.23, 1, 0.32, 1), transform 0.4s cubic-bezier(0.23, 1, 0.32, 1); background-color: rgb(255, 255, 255); border-width: 1px; border-radius: 4px; color: rgb(102, 102, 102); font: 14px / 21px &quot;Microsoft YaHei&quot;; padding: 10px; top: 0px; left: 0px; transform: translate3d(300px, 58px, 0px); border-color: rgb(29, 111, 216); pointer-events: none; visibility: hidden; opacity: 0;"><div style="margin: 0px 0 0;line-height:1;"><div style="font-size:14px;color:#666;font-weight:400;line-height:1;">계급별 건수</div><div style="margin: 10px 0 0;line-height:1;"><div style="margin: 0px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경감 102</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">102</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경감(승) 4</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">4</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경위 113</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">113</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경위(승) 6</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">6</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경사 148</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">148</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경사(승) 11</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">11</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경장 121</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">121</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">경장(승) 11</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">11</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">순경 67</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">67</span><div style="clear:both"></div></div><div style="margin: 10px 0 0;line-height:1;"><span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;border-radius:4px;width:4px;height:4px;background-color:#1d6fd8;"></span><span style="font-size:14px;color:#666;font-weight:400;margin-left:2px">기타 31</span><span style="float:right;margin-left:20px;font-size:14px;color:#666;font-weight:900">31</span><div style="clear:both"></div></div><div style="clear:both"></div></div><div style="clear:both"></div></div></div></div>
+        <div class="chart-table-wrap" id="table3Wrap"><table class="chart-data-table"><thead><tr><th>계급</th><th>발급 건수</th><th>비율</th></tr></thead><tbody><tr><td>경감</td><td class="num-col">102건</td><td class="num-col">16.6%</td></tr><tr><td>경감(승)</td><td class="num-col">4건</td><td class="num-col">0.7%</td></tr><tr><td>경위</td><td class="num-col">113건</td><td class="num-col">18.4%</td></tr><tr><td>경위(승)</td><td class="num-col">6건</td><td class="num-col">1.0%</td></tr><tr><td>경사</td><td class="num-col">148건</td><td class="num-col">24.1%</td></tr><tr><td>경사(승)</td><td class="num-col">11건</td><td class="num-col">1.8%</td></tr><tr><td>경장</td><td class="num-col">121건</td><td class="num-col">19.7%</td></tr><tr><td>경장(승)</td><td class="num-col">11건</td><td class="num-col">1.8%</td></tr><tr><td>순경</td><td class="num-col">67건</td><td class="num-col">10.9%</td></tr><tr><td>기타</td><td class="num-col">31건</td><td class="num-col">5.0%</td></tr></tbody></table></div>
+      </div>
+    </div></div><div class="tile t12"><div class="chart-card full plan-panel" id="planPanel">
+    <div class="chart-header">
+      <span class="indicator" style="background:#0891b2;box-shadow:0 0 6px #0891b266"></span>
+      <h2>표창장 계획 설정</h2>
+      
+    </div>
+    <div class="chart-body">
+      <div class="plan-groups">
+        <div class="plan-group">
+          <div class="plan-group-title"><span class="dot" style="background:#2563eb"></span>정기표창</div>
+          <div class="plan-fields" id="planFieldsRegular"><div class="plan-field"><label for="target-input-정기표창">정기표창 (업무유공/경찰의날/연말)</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-정기표창" value="170"><span class="unit">건</span></div></div></div>
+        </div>
+        <div class="plan-group">
+          <div class="plan-group-title"><span class="dot" style="background:#ea580c"></span>수시표창</div>
+          <div class="plan-fields" id="planFieldsAdhoc"><div class="plan-field"><label for="target-input-총괄과">총괄과</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-총괄과" value="100"><span class="unit">건</span></div></div><div class="plan-field"><label for="target-input-정책과">정책과</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-정책과" value="90"><span class="unit">건</span></div></div><div class="plan-field"><label for="target-input-범예과">범예과</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-범예과" value="160"><span class="unit">건</span></div></div><div class="plan-field"><label for="target-input-여청과">여청과</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-여청과" value="60"><span class="unit">건</span></div></div><div class="plan-field"><label for="target-input-교통과">교통과</label><div class="plan-input-wrap"><input type="number" min="0" id="target-input-교통과" value="70"><span class="unit">건</span></div></div></div>
+        </div>
+      </div>
+      <div class="plan-actions">
+        <button class="plan-apply-btn" onclick="applyTargets()">✓ 적용</button>
+        <span class="plan-total" id="planTotalLabel">총 목표: 650건</span>
+      </div>
+    </div>
+  </div></div></div></div><script>var PALETTE=["#2563eb","#059669","#d97706","#7c3aed","#ea580c","#db2777","#0891b2","#65a30d","#dc2626","#0284c7","#7c3aed","#16a34a","#ca8a04","#9333ea","#0d9488","#c2410c"];
+var MONTH_LABELS=["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+var MONTH_KEY_MAP={"10":"10월","11":"11월","12":"12월","01":"1월","02":"2월","03":"3월","04":"4월","05":"5월","06":"6월","07":"7월","08":"8월","09":"9월"};
+var FIXED_ORGS=["경상남도경찰청","창원중부경찰서","창원서부경찰서","마산중부경찰서","마산동부경찰서","진주경찰서","김해중부경찰서","김해서부경찰서","양산경찰서","거제경찰서","진해경찰서","통영경찰서","사천경찰서","밀양경찰서","거창경찰서","합천경찰서","창녕경찰서","고성경찰서","하동경찰서","남해경찰서","함양경찰서","산청경찰서","함안경찰서","의령경찰서","경상남도자치경찰위원회","기타"];
+var FIXED_RANKS=["경감","경감(승)","경위","경위(승)","경사","경사(승)","경장","경장(승)","순경","기타"];
+var TARGET_STATE=[{"key":"정기표창","short":"정기표창","label":"정기표창 (업무유공/경찰의날/연말)","group":"정기","target":170},{"key":"총괄과","short":"총괄과","label":"총괄과","group":"수시","target":100},{"key":"정책과","short":"정책과","label":"정책과","group":"수시","target":90},{"key":"범예과","short":"범예과","label":"범예과","group":"수시","target":160},{"key":"여청과","short":"여청과","label":"여청과","group":"수시","target":60},{"key":"교통과","short":"교통과","label":"교통과","group":"수시","target":70}];
+var AGG={"aggRace":[{"month":"2월","data":[{"name":"경상남도경찰청","value":1,"color":"#2563eb"},{"name":"창원중부경찰서","value":0,"color":"#059669"},{"name":"창원서부경찰서","value":0,"color":"#d97706"},{"name":"마산중부경찰서","value":0,"color":"#7c3aed"},{"name":"마산동부경찰서","value":0,"color":"#ea580c"},{"name":"진주경찰서","value":1,"color":"#db2777"},{"name":"김해중부경찰서","value":0,"color":"#0891b2"},{"name":"김해서부경찰서","value":0,"color":"#65a30d"},{"name":"양산경찰서","value":0,"color":"#dc2626"},{"name":"거제경찰서","value":0,"color":"#0284c7"},{"name":"진해경찰서","value":0,"color":"#7c3aed"},{"name":"통영경찰서","value":0,"color":"#16a34a"},{"name":"사천경찰서","value":0,"color":"#ca8a04"},{"name":"밀양경찰서","value":1,"color":"#9333ea"},{"name":"거창경찰서","value":0,"color":"#0d9488"},{"name":"합천경찰서","value":0,"color":"#c2410c"},{"name":"창녕경찰서","value":0,"color":"#2563eb"},{"name":"고성경찰서","value":0,"color":"#059669"},{"name":"하동경찰서","value":0,"color":"#d97706"},{"name":"남해경찰서","value":0,"color":"#7c3aed"},{"name":"함양경찰서","value":0,"color":"#ea580c"},{"name":"산청경찰서","value":0,"color":"#db2777"},{"name":"함안경찰서","value":0,"color":"#0891b2"},{"name":"의령경찰서","value":0,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":0,"color":"#dc2626"},{"name":"기타","value":2,"color":"#0284c7"}]},{"month":"3월","data":[{"name":"경상남도경찰청","value":9,"color":"#2563eb"},{"name":"창원중부경찰서","value":2,"color":"#059669"},{"name":"창원서부경찰서","value":1,"color":"#d97706"},{"name":"마산중부경찰서","value":4,"color":"#7c3aed"},{"name":"마산동부경찰서","value":1,"color":"#ea580c"},{"name":"진주경찰서","value":5,"color":"#db2777"},{"name":"김해중부경찰서","value":0,"color":"#0891b2"},{"name":"김해서부경찰서","value":1,"color":"#65a30d"},{"name":"양산경찰서","value":1,"color":"#dc2626"},{"name":"거제경찰서","value":2,"color":"#0284c7"},{"name":"진해경찰서","value":3,"color":"#7c3aed"},{"name":"통영경찰서","value":1,"color":"#16a34a"},{"name":"사천경찰서","value":3,"color":"#ca8a04"},{"name":"밀양경찰서","value":2,"color":"#9333ea"},{"name":"거창경찰서","value":0,"color":"#0d9488"},{"name":"합천경찰서","value":2,"color":"#c2410c"},{"name":"창녕경찰서","value":4,"color":"#2563eb"},{"name":"고성경찰서","value":1,"color":"#059669"},{"name":"하동경찰서","value":0,"color":"#d97706"},{"name":"남해경찰서","value":0,"color":"#7c3aed"},{"name":"함양경찰서","value":1,"color":"#ea580c"},{"name":"산청경찰서","value":0,"color":"#db2777"},{"name":"함안경찰서","value":0,"color":"#0891b2"},{"name":"의령경찰서","value":1,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":0,"color":"#dc2626"},{"name":"기타","value":2,"color":"#0284c7"}]},{"month":"4월","data":[{"name":"경상남도경찰청","value":13,"color":"#2563eb"},{"name":"창원중부경찰서","value":3,"color":"#059669"},{"name":"창원서부경찰서","value":3,"color":"#d97706"},{"name":"마산중부경찰서","value":5,"color":"#7c3aed"},{"name":"마산동부경찰서","value":1,"color":"#ea580c"},{"name":"진주경찰서","value":10,"color":"#db2777"},{"name":"김해중부경찰서","value":3,"color":"#0891b2"},{"name":"김해서부경찰서","value":1,"color":"#65a30d"},{"name":"양산경찰서","value":3,"color":"#dc2626"},{"name":"거제경찰서","value":3,"color":"#0284c7"},{"name":"진해경찰서","value":4,"color":"#7c3aed"},{"name":"통영경찰서","value":3,"color":"#16a34a"},{"name":"사천경찰서","value":3,"color":"#ca8a04"},{"name":"밀양경찰서","value":3,"color":"#9333ea"},{"name":"거창경찰서","value":1,"color":"#0d9488"},{"name":"합천경찰서","value":3,"color":"#c2410c"},{"name":"창녕경찰서","value":4,"color":"#2563eb"},{"name":"고성경찰서","value":2,"color":"#059669"},{"name":"하동경찰서","value":0,"color":"#d97706"},{"name":"남해경찰서","value":0,"color":"#7c3aed"},{"name":"함양경찰서","value":2,"color":"#ea580c"},{"name":"산청경찰서","value":2,"color":"#db2777"},{"name":"함안경찰서","value":0,"color":"#0891b2"},{"name":"의령경찰서","value":1,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"5월","data":[{"name":"경상남도경찰청","value":33,"color":"#2563eb"},{"name":"창원중부경찰서","value":6,"color":"#059669"},{"name":"창원서부경찰서","value":6,"color":"#d97706"},{"name":"마산중부경찰서","value":8,"color":"#7c3aed"},{"name":"마산동부경찰서","value":5,"color":"#ea580c"},{"name":"진주경찰서","value":14,"color":"#db2777"},{"name":"김해중부경찰서","value":6,"color":"#0891b2"},{"name":"김해서부경찰서","value":4,"color":"#65a30d"},{"name":"양산경찰서","value":7,"color":"#dc2626"},{"name":"거제경찰서","value":7,"color":"#0284c7"},{"name":"진해경찰서","value":10,"color":"#7c3aed"},{"name":"통영경찰서","value":5,"color":"#16a34a"},{"name":"사천경찰서","value":6,"color":"#ca8a04"},{"name":"밀양경찰서","value":5,"color":"#9333ea"},{"name":"거창경찰서","value":4,"color":"#0d9488"},{"name":"합천경찰서","value":5,"color":"#c2410c"},{"name":"창녕경찰서","value":6,"color":"#2563eb"},{"name":"고성경찰서","value":4,"color":"#059669"},{"name":"하동경찰서","value":2,"color":"#d97706"},{"name":"남해경찰서","value":2,"color":"#7c3aed"},{"name":"함양경찰서","value":4,"color":"#ea580c"},{"name":"산청경찰서","value":4,"color":"#db2777"},{"name":"함안경찰서","value":5,"color":"#0891b2"},{"name":"의령경찰서","value":3,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"6월","data":[{"name":"경상남도경찰청","value":34,"color":"#2563eb"},{"name":"창원중부경찰서","value":9,"color":"#059669"},{"name":"창원서부경찰서","value":6,"color":"#d97706"},{"name":"마산중부경찰서","value":9,"color":"#7c3aed"},{"name":"마산동부경찰서","value":5,"color":"#ea580c"},{"name":"진주경찰서","value":16,"color":"#db2777"},{"name":"김해중부경찰서","value":6,"color":"#0891b2"},{"name":"김해서부경찰서","value":4,"color":"#65a30d"},{"name":"양산경찰서","value":11,"color":"#dc2626"},{"name":"거제경찰서","value":8,"color":"#0284c7"},{"name":"진해경찰서","value":13,"color":"#7c3aed"},{"name":"통영경찰서","value":6,"color":"#16a34a"},{"name":"사천경찰서","value":6,"color":"#ca8a04"},{"name":"밀양경찰서","value":5,"color":"#9333ea"},{"name":"거창경찰서","value":5,"color":"#0d9488"},{"name":"합천경찰서","value":5,"color":"#c2410c"},{"name":"창녕경찰서","value":6,"color":"#2563eb"},{"name":"고성경찰서","value":4,"color":"#059669"},{"name":"하동경찰서","value":3,"color":"#d97706"},{"name":"남해경찰서","value":3,"color":"#7c3aed"},{"name":"함양경찰서","value":4,"color":"#ea580c"},{"name":"산청경찰서","value":5,"color":"#db2777"},{"name":"함안경찰서","value":5,"color":"#0891b2"},{"name":"의령경찰서","value":4,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"7월","data":[{"name":"경상남도경찰청","value":40,"color":"#2563eb"},{"name":"창원중부경찰서","value":13,"color":"#059669"},{"name":"창원서부경찰서","value":9,"color":"#d97706"},{"name":"마산중부경찰서","value":10,"color":"#7c3aed"},{"name":"마산동부경찰서","value":7,"color":"#ea580c"},{"name":"진주경찰서","value":19,"color":"#db2777"},{"name":"김해중부경찰서","value":10,"color":"#0891b2"},{"name":"김해서부경찰서","value":8,"color":"#65a30d"},{"name":"양산경찰서","value":12,"color":"#dc2626"},{"name":"거제경찰서","value":12,"color":"#0284c7"},{"name":"진해경찰서","value":17,"color":"#7c3aed"},{"name":"통영경찰서","value":14,"color":"#16a34a"},{"name":"사천경찰서","value":10,"color":"#ca8a04"},{"name":"밀양경찰서","value":8,"color":"#9333ea"},{"name":"거창경찰서","value":5,"color":"#0d9488"},{"name":"합천경찰서","value":6,"color":"#c2410c"},{"name":"창녕경찰서","value":8,"color":"#2563eb"},{"name":"고성경찰서","value":5,"color":"#059669"},{"name":"하동경찰서","value":4,"color":"#d97706"},{"name":"남해경찰서","value":4,"color":"#7c3aed"},{"name":"함양경찰서","value":5,"color":"#ea580c"},{"name":"산청경찰서","value":6,"color":"#db2777"},{"name":"함안경찰서","value":7,"color":"#0891b2"},{"name":"의령경찰서","value":4,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"8월","data":[{"name":"경상남도경찰청","value":43,"color":"#2563eb"},{"name":"창원중부경찰서","value":17,"color":"#059669"},{"name":"창원서부경찰서","value":9,"color":"#d97706"},{"name":"마산중부경찰서","value":12,"color":"#7c3aed"},{"name":"마산동부경찰서","value":8,"color":"#ea580c"},{"name":"진주경찰서","value":22,"color":"#db2777"},{"name":"김해중부경찰서","value":13,"color":"#0891b2"},{"name":"김해서부경찰서","value":8,"color":"#65a30d"},{"name":"양산경찰서","value":14,"color":"#dc2626"},{"name":"거제경찰서","value":12,"color":"#0284c7"},{"name":"진해경찰서","value":20,"color":"#7c3aed"},{"name":"통영경찰서","value":16,"color":"#16a34a"},{"name":"사천경찰서","value":12,"color":"#ca8a04"},{"name":"밀양경찰서","value":9,"color":"#9333ea"},{"name":"거창경찰서","value":5,"color":"#0d9488"},{"name":"합천경찰서","value":7,"color":"#c2410c"},{"name":"창녕경찰서","value":9,"color":"#2563eb"},{"name":"고성경찰서","value":6,"color":"#059669"},{"name":"하동경찰서","value":5,"color":"#d97706"},{"name":"남해경찰서","value":7,"color":"#7c3aed"},{"name":"함양경찰서","value":7,"color":"#ea580c"},{"name":"산청경찰서","value":8,"color":"#db2777"},{"name":"함안경찰서","value":8,"color":"#0891b2"},{"name":"의령경찰서","value":4,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"9월","data":[{"name":"경상남도경찰청","value":46,"color":"#2563eb"},{"name":"창원중부경찰서","value":23,"color":"#059669"},{"name":"창원서부경찰서","value":10,"color":"#d97706"},{"name":"마산중부경찰서","value":12,"color":"#7c3aed"},{"name":"마산동부경찰서","value":11,"color":"#ea580c"},{"name":"진주경찰서","value":25,"color":"#db2777"},{"name":"김해중부경찰서","value":14,"color":"#0891b2"},{"name":"김해서부경찰서","value":9,"color":"#65a30d"},{"name":"양산경찰서","value":17,"color":"#dc2626"},{"name":"거제경찰서","value":14,"color":"#0284c7"},{"name":"진해경찰서","value":20,"color":"#7c3aed"},{"name":"통영경찰서","value":18,"color":"#16a34a"},{"name":"사천경찰서","value":14,"color":"#ca8a04"},{"name":"밀양경찰서","value":10,"color":"#9333ea"},{"name":"거창경찰서","value":5,"color":"#0d9488"},{"name":"합천경찰서","value":7,"color":"#c2410c"},{"name":"창녕경찰서","value":10,"color":"#2563eb"},{"name":"고성경찰서","value":8,"color":"#059669"},{"name":"하동경찰서","value":8,"color":"#d97706"},{"name":"남해경찰서","value":7,"color":"#7c3aed"},{"name":"함양경찰서","value":9,"color":"#ea580c"},{"name":"산청경찰서","value":9,"color":"#db2777"},{"name":"함안경찰서","value":8,"color":"#0891b2"},{"name":"의령경찰서","value":7,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"10월","data":[{"name":"경상남도경찰청","value":59,"color":"#2563eb"},{"name":"창원중부경찰서","value":28,"color":"#059669"},{"name":"창원서부경찰서","value":14,"color":"#d97706"},{"name":"마산중부경찰서","value":16,"color":"#7c3aed"},{"name":"마산동부경찰서","value":14,"color":"#ea580c"},{"name":"진주경찰서","value":30,"color":"#db2777"},{"name":"김해중부경찰서","value":20,"color":"#0891b2"},{"name":"김해서부경찰서","value":15,"color":"#65a30d"},{"name":"양산경찰서","value":21,"color":"#dc2626"},{"name":"거제경찰서","value":19,"color":"#0284c7"},{"name":"진해경찰서","value":24,"color":"#7c3aed"},{"name":"통영경찰서","value":20,"color":"#16a34a"},{"name":"사천경찰서","value":16,"color":"#ca8a04"},{"name":"밀양경찰서","value":12,"color":"#9333ea"},{"name":"거창경찰서","value":8,"color":"#0d9488"},{"name":"합천경찰서","value":13,"color":"#c2410c"},{"name":"창녕경찰서","value":12,"color":"#2563eb"},{"name":"고성경찰서","value":10,"color":"#059669"},{"name":"하동경찰서","value":11,"color":"#d97706"},{"name":"남해경찰서","value":9,"color":"#7c3aed"},{"name":"함양경찰서","value":11,"color":"#ea580c"},{"name":"산청경찰서","value":11,"color":"#db2777"},{"name":"함안경찰서","value":11,"color":"#0891b2"},{"name":"의령경찰서","value":16,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"11월","data":[{"name":"경상남도경찰청","value":68,"color":"#2563eb"},{"name":"창원중부경찰서","value":32,"color":"#059669"},{"name":"창원서부경찰서","value":17,"color":"#d97706"},{"name":"마산중부경찰서","value":18,"color":"#7c3aed"},{"name":"마산동부경찰서","value":17,"color":"#ea580c"},{"name":"진주경찰서","value":39,"color":"#db2777"},{"name":"김해중부경찰서","value":23,"color":"#0891b2"},{"name":"김해서부경찰서","value":17,"color":"#65a30d"},{"name":"양산경찰서","value":22,"color":"#dc2626"},{"name":"거제경찰서","value":24,"color":"#0284c7"},{"name":"진해경찰서","value":29,"color":"#7c3aed"},{"name":"통영경찰서","value":23,"color":"#16a34a"},{"name":"사천경찰서","value":17,"color":"#ca8a04"},{"name":"밀양경찰서","value":15,"color":"#9333ea"},{"name":"거창경찰서","value":10,"color":"#0d9488"},{"name":"합천경찰서","value":15,"color":"#c2410c"},{"name":"창녕경찰서","value":12,"color":"#2563eb"},{"name":"고성경찰서","value":11,"color":"#059669"},{"name":"하동경찰서","value":12,"color":"#d97706"},{"name":"남해경찰서","value":9,"color":"#7c3aed"},{"name":"함양경찰서","value":12,"color":"#ea580c"},{"name":"산청경찰서","value":13,"color":"#db2777"},{"name":"함안경찰서","value":13,"color":"#0891b2"},{"name":"의령경찰서","value":16,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]},{"month":"12월","data":[{"name":"경상남도경찰청","value":82,"color":"#2563eb"},{"name":"창원중부경찰서","value":40,"color":"#059669"},{"name":"창원서부경찰서","value":32,"color":"#d97706"},{"name":"마산중부경찰서","value":25,"color":"#7c3aed"},{"name":"마산동부경찰서","value":23,"color":"#ea580c"},{"name":"진주경찰서","value":42,"color":"#db2777"},{"name":"김해중부경찰서","value":30,"color":"#0891b2"},{"name":"김해서부경찰서","value":23,"color":"#65a30d"},{"name":"양산경찰서","value":29,"color":"#dc2626"},{"name":"거제경찰서","value":33,"color":"#0284c7"},{"name":"진해경찰서","value":33,"color":"#7c3aed"},{"name":"통영경찰서","value":26,"color":"#16a34a"},{"name":"사천경찰서","value":20,"color":"#ca8a04"},{"name":"밀양경찰서","value":17,"color":"#9333ea"},{"name":"거창경찰서","value":12,"color":"#0d9488"},{"name":"합천경찰서","value":19,"color":"#c2410c"},{"name":"창녕경찰서","value":16,"color":"#2563eb"},{"name":"고성경찰서","value":15,"color":"#059669"},{"name":"하동경찰서","value":15,"color":"#d97706"},{"name":"남해경찰서","value":13,"color":"#7c3aed"},{"name":"함양경찰서","value":15,"color":"#ea580c"},{"name":"산청경찰서","value":15,"color":"#db2777"},{"name":"함안경찰서","value":16,"color":"#0891b2"},{"name":"의령경찰서","value":19,"color":"#65a30d"},{"name":"경상남도자치경찰위원회","value":1,"color":"#dc2626"},{"name":"기타","value":3,"color":"#0284c7"}]}],"aggFunc":[{"name":"정기표창","value":170},{"name":"범예과","value":160},{"name":"총괄과","value":95},{"name":"교통과","value":69},{"name":"여청과","value":60},{"name":"정책과","value":60}],"aggRank":[{"name":"경감","value":102},{"name":"경감(승)","value":4},{"name":"경위","value":113},{"name":"경위(승)","value":6},{"name":"경사","value":148},{"name":"경사(승)","value":11},{"name":"경장","value":121},{"name":"경장(승)","value":11},{"name":"순경","value":67},{"name":"기타","value":31}],"aggMonth":[0,5,41,31,88,21,61,38,40,99,64,126],"aggTarget":[{"category":"정기표창","key":"정기표창","group":"정기","actual":170,"target":170,"rate":100},{"category":"총괄과","key":"총괄과","group":"수시","actual":95,"target":100,"rate":95},{"category":"정책과","key":"정책과","group":"수시","actual":60,"target":90,"rate":67},{"category":"범예과","key":"범예과","group":"수시","actual":160,"target":160,"rate":100},{"category":"여청과","key":"여청과","group":"수시","actual":60,"target":60,"rate":100},{"category":"교통과","key":"교통과","group":"수시","actual":69,"target":70,"rate":99}],"funcCounts":{"총괄과":95,"여청과":60,"범예과":160,"정책과":60,"정기표창":170,"교통과":69},"orgTree":[{"name":"경상남도경찰청","value":82,"itemStyle":{"color":"#2563eb"},"children":[{"name":"범죄예방대응과","value":19},{"name":"여성청소년과","value":15},{"name":"광역예방순찰대","value":14},{"name":"교통과","value":13},{"name":"112치안종합상황실","value":6},{"name":"경찰특공대","value":3},{"name":"경무기획정보화장비과","value":3},{"name":"제4기동대","value":2},{"name":"청문감사인권담당관","value":2},{"name":"형사과","value":1},{"name":"직할대","value":1},{"name":"경비과","value":1},{"name":"제2기동대","value":1},{"name":"제3기동대","value":1}]},{"name":"진주경찰서","value":42,"itemStyle":{"color":"#059669"},"children":[{"name":"여성청소년과","value":8},{"name":"경비교통과","value":7},{"name":"하대지구대","value":5},{"name":"범죄예방대응과","value":5},{"name":"진양호지구대","value":3},{"name":"상대지구대","value":2},{"name":"비봉지구대","value":2},{"name":"일반성파출소","value":2},{"name":"개양파출소","value":1},{"name":"문산파출소","value":1},{"name":"실종팀","value":1},{"name":"교통과","value":1},{"name":"청문감사인권관","value":1},{"name":"수사과","value":1},{"name":"형사과","value":1},{"name":"금산파출소","value":1}]},{"name":"창원중부경찰서","value":40,"itemStyle":{"color":"#d97706"},"children":[{"name":"교통과","value":10},{"name":"여성청소년과","value":9},{"name":"중앙파출소","value":5},{"name":"신월지구대","value":5},{"name":"범죄예방대응과","value":5},{"name":"사파파출소","value":2},{"name":"신촌파출소","value":2},{"name":"반송파출소","value":1},{"name":"청문감사인권관","value":1}]},{"name":"진해경찰서","value":33,"itemStyle":{"color":"#7c3aed"},"children":[{"name":"여성청소년과","value":10},{"name":"교통과","value":7},{"name":"범죄예방대응과","value":5},{"name":"용원지구대","value":3},{"name":"덕산지구대","value":2},{"name":"충무파출소","value":2},{"name":"범죄예방계","value":1},{"name":"치안정보과","value":1},{"name":"자은파출소","value":1},{"name":"웅동파출소","value":1}]},{"name":"거제경찰서","value":33,"itemStyle":{"color":"#ea580c"},"children":[{"name":"여성청소년과","value":10},{"name":"교통과","value":7},{"name":"범죄예방대응과","value":4},{"name":"신현지구대","value":3},{"name":"옥포지구대","value":3},{"name":"연초파출소","value":2},{"name":"장승포지구대","value":2},{"name":"범죄예방질서계","value":1},{"name":"장평지구대","value":1}]},{"name":"창원서부경찰서","value":32,"itemStyle":{"color":"#db2777"},"children":[{"name":"교통과","value":9},{"name":"여성청소년과","value":8},{"name":"의창파출소","value":4},{"name":"범죄예방대응과","value":4},{"name":"명곡지구대","value":3},{"name":"동읍파출소","value":2},{"name":"팔용파출소","value":2}]},{"name":"김해중부경찰서","value":30,"itemStyle":{"color":"#0891b2"},"children":[{"name":"여성청소년과","value":7},{"name":"교통과","value":7},{"name":"중앙지구대","value":5},{"name":"연지지구대","value":4},{"name":"왕릉지구대","value":3},{"name":"범죄예방대응과","value":2},{"name":"범죄예방질서계","value":1},{"name":"신어지구대","value":1}]},{"name":"양산경찰서","value":29,"itemStyle":{"color":"#65a30d"},"children":[{"name":"여성청소년과","value":6},{"name":"범죄예방대응과","value":6},{"name":"경비교통과","value":6},{"name":"삼성파출소","value":3},{"name":"하북파출소","value":1},{"name":"범죄예방계","value":1},{"name":"물금지구대","value":1},{"name":"중앙파출소","value":1},{"name":"교통과","value":1},{"name":"여성청소년수사팀","value":1},{"name":"증산파출소","value":1},{"name":"평산파출소","value":1}]},{"name":"통영경찰서","value":26,"itemStyle":{"color":"#dc2626"},"children":[{"name":"여성청소년과","value":9},{"name":"교통과","value":5},{"name":"북신지구대","value":4},{"name":"범죄예방대응과","value":2},{"name":"광도지구대","value":2},{"name":"경 무 과","value":1},{"name":"중앙지구대","value":1},{"name":"경비안보과","value":1},{"name":"산양파출소","value":1}]},{"name":"마산중부경찰서","value":25,"itemStyle":{"color":"#0284c7"},"children":[{"name":"여성청소년과","value":8},{"name":"범죄예방대응과","value":4},{"name":"남성파출소","value":4},{"name":"교통과","value":3},{"name":"신마산지구대","value":2},{"name":"오동파출소","value":2},{"name":"교 통 과","value":1},{"name":"교방파출소","value":1}]},{"name":"마산동부경찰서","value":23,"itemStyle":{"color":"#7c3aed"},"children":[{"name":"교통과","value":5},{"name":"삼계파출소","value":4},{"name":"합성지구대","value":4},{"name":"여성청소년과","value":3},{"name":"석전파출소","value":3},{"name":"양덕지구대","value":2},{"name":"범죄예방대응과","value":1},{"name":"산호파출소","value":1}]},{"name":"김해서부경찰서","value":23,"itemStyle":{"color":"#16a34a"},"children":[{"name":"여성청소년과","value":6},{"name":"교통과","value":6},{"name":"범죄예방대응과","value":4},{"name":"장유지구대","value":2},{"name":"율하파출소","value":2},{"name":"진영파출소","value":1},{"name":"한림파출소","value":1},{"name":"진례파출소","value":1}]},{"name":"사천경찰서","value":20,"itemStyle":{"color":"#ca8a04"},"children":[{"name":"여성청소년과","value":6},{"name":"교통과","value":5},{"name":"범죄예방대응과","value":4},{"name":"곤양파출소","value":3},{"name":"범죄예방계","value":1},{"name":"삼천포지구대","value":1}]},{"name":"합천경찰서","value":19,"itemStyle":{"color":"#9333ea"},"children":[{"name":"생활안전교통과","value":8},{"name":"범죄예방대응과","value":4},{"name":"동부파출소","value":2},{"name":"중부지구대","value":2},{"name":"삼가파출소","value":2},{"name":"가야파출소","value":1}]},{"name":"의령경찰서","value":19,"itemStyle":{"color":"#0d9488"},"children":[{"name":"생활안전교통과","value":6},{"name":"범죄예방대응과","value":6},{"name":"중부지구대","value":3},{"name":"부림파출소","value":2},{"name":"정곡파출소","value":1},{"name":"칠곡파출소","value":1}]},{"name":"밀양경찰서","value":17,"itemStyle":{"color":"#c2410c"},"children":[{"name":"범죄예방대응과","value":6},{"name":"여성청소년과","value":2},{"name":"역전파출소","value":2},{"name":"교통과","value":2},{"name":"중앙지구대","value":2},{"name":"교 통 과","value":1},{"name":"산외파출소","value":1},{"name":"삼랑진파출소","value":1}]},{"name":"창녕경찰서","value":16,"itemStyle":{"color":"#2563eb"},"children":[{"name":"생활안전교통과","value":6},{"name":"범죄예방대응과","value":3},{"name":"남지파출소","value":3},{"name":"대합파출소","value":2},{"name":"영산지구대","value":1},{"name":"창녕읍파출소","value":1}]},{"name":"함안경찰서","value":16,"itemStyle":{"color":"#059669"},"children":[{"name":"가야지구대","value":5},{"name":"생활안전교통과","value":4},{"name":"범죄예방대응과","value":2},{"name":"군북파출소","value":2},{"name":"칠원지구대","value":1},{"name":"군북지구대","value":1},{"name":"형사1팀","value":1}]},{"name":"고성경찰서","value":15,"itemStyle":{"color":"#d97706"},"children":[{"name":"생활안전교통과","value":5},{"name":"공룡지구대","value":3},{"name":"범죄예방대응과","value":2},{"name":"하이파출소","value":2},{"name":"범죄예방계","value":1},{"name":"회화파출소","value":1},{"name":"거류파출소","value":1}]},{"name":"함양경찰서","value":15,"itemStyle":{"color":"#7c3aed"},"children":[{"name":"생활안전교통과","value":5},{"name":"읍내파출소","value":4},{"name":"범죄예방대응과","value":3},{"name":"안의파출소","value":2},{"name":"마천파출소","value":1}]},{"name":"산청경찰서","value":15,"itemStyle":{"color":"#ea580c"},"children":[{"name":"생활안전교통과","value":6},{"name":"범죄예방대응과","value":5},{"name":"신안파출소","value":2},{"name":"시천파출소","value":1},{"name":"경호지구대","value":1}]},{"name":"하동경찰서","value":15,"itemStyle":{"color":"#db2777"},"children":[{"name":"생활안전교통과","value":9},{"name":"읍내파출소","value":2},{"name":"횡천파출소","value":2},{"name":"진교파출소","value":1},{"name":"범죄예방대응과","value":1}]},{"name":"남해경찰서","value":13,"itemStyle":{"color":"#0891b2"},"children":[{"name":"중앙지구대","value":5},{"name":"생활안전교통과","value":5},{"name":"범죄예방대응과","value":2},{"name":"창선파출소","value":1}]},{"name":"거창경찰서","value":12,"itemStyle":{"color":"#65a30d"},"children":[{"name":"생활안전교통과","value":5},{"name":"아림지구대","value":4},{"name":"범죄예방대응과","value":2},{"name":"원학파출소","value":1}]},{"name":"함안군","value":2,"itemStyle":{"color":"#dc2626"},"children":[{"name":"의회사무과","value":2}]},{"name":"통영 신세계 운전전문학원","value":1,"itemStyle":{"color":"#0284c7"},"children":[{"name":"소속상세 미입력","value":1}]},{"name":"경상남도자치경찰위원회","value":1,"itemStyle":{"color":"#7c3aed"},"children":[{"name":"자치경찰정책과","value":1}]}]};
+var currentFuncCounts=AGG.funcCounts||{};
+function buildOrgDetailTree(){return AGG.orgTree||[];}
+var chartMap={};var raceFrames=[];var raceIndex=0;var raceTimer=null;var raceInterval=1100;
+var CHART_CAT_COUNTS={};var CHART_WIDTH_CFG={chart1:75,chart4:60,chart5:95};var CHART_WIDTH_MIN={chart1:700,chart4:600,chart5:700};
+function mkChart(id){if(chartMap[id]){try{chartMap[id].dispose();}catch(e){}}var c=echarts.init(document.getElementById(id),null,{renderer:"canvas"});chartMap[id]=c;return themeChart(c);}
+function applyMobileChartWidth(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  var wrap = el.parentElement;
+  var n = CHART_CAT_COUNTS[id];
+  if (!n || !wrap) { el.style.width=''; el.style.minWidth=''; return; }
+
+  // 먼저 강제 폭을 초기화해야 래퍼의 "실제 가용 폭"을 정확히 측정할 수 있음
+  el.style.width='';
+  el.style.minWidth='';
+
+  var perItem = CHART_WIDTH_CFG[id] || 70;
+  var minW    = CHART_WIDTH_MIN[id] || 600;
+  var ideal   = Math.max(minW, n * perItem);
+  var avail   = wrap.clientWidth || document.documentElement.clientWidth || window.innerWidth || 9999;
+
+  if (ideal > avail) {
+    el.style.width    = ideal + 'px';
+    el.style.minWidth = ideal + 'px';
+  }
+}
+function applyAllMobileChartWidths() {
+  Object.keys(CHART_CAT_COUNTS).forEach(function(id){ applyMobileChartWidth(id); });
+  Object.keys(chartMap).forEach(function(id){
+    try { chartMap[id].resize(); } catch(e) {}
+  });
+}
+function downloadChartImage(chartId, fileName) {
+  var chart = chartMap[chartId];
+  if (!chart) {
+    alert('차트가 아직 로드되지 않았습니다.');
+    return;
+  }
+  var url = chart.getDataURL({
+    type: 'png',
+    pixelRatio: 2,
+    backgroundColor: (document.getElementById(chartId).getAttribute('data-bg')||'#ffffff'),
+    excludeComponents: ['toolbox']
+  });
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = (fileName || chartId) + '_' + new Date().toISOString().slice(0, 10) + '.png';
+  a.click();
+}
+function downloadTableExcel(wrapId, fileName) {
+  var wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  var table = wrap.querySelector('table');
+  if (!table) {
+    alert('다운로드할 표 데이터가 없습니다.');
+    return;
+  }
+  var wb = XLSX.utils.table_to_book(table, { sheet: "표데이터" });
+  XLSX.writeFile(wb, (fileName || '표_데이터') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+}
+function downloadCombinedImage(cardEl, fileName) {
+  var card = typeof cardEl === 'string' ? document.getElementById(cardEl) : cardEl;
+  if (!card) { alert('저장할 영역을 찾을 수 없습니다.'); return; }
+  if (typeof html2canvas === 'undefined') {
+    alert('이미지 저장 기능을 불러오지 못했습니다. 인터넷 연결을 확인 후 다시 시도해주세요.');
+    return;
+  }
+  var actionEls = card.querySelectorAll('.chart-header-actions');
+  actionEls.forEach(function(el){ el.style.visibility = 'hidden'; });
+
+  var wasOpen = card.classList.contains('show-table'); card.classList.add('show-table');
+  html2canvas(card, { backgroundColor: '#ffffff', scale: 2, useCORS: true }).then(function(canvas) {
+    actionEls.forEach(function(el){ el.style.visibility = ''; });
+    if(!wasOpen) card.classList.remove('show-table');
+    var a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = (fileName || '차트_표') + '_' + new Date().toISOString().slice(0, 10) + '.png';
+    a.click();
+  }).catch(function(err) {
+    actionEls.forEach(function(el){ el.style.visibility = ''; });
+    alert('이미지 생성 중 오류가 발생했습니다: ' + err.message);
+  });
+}
+function buildTargetAgg(funcCounts) {
+  return TARGET_STATE.map(function(t){
+    var actual = funcCounts[t.key] || 0;
+    var rate = t.target > 0 ? Math.round(actual / t.target * 100) : 0;
+    return { category:t.short, key:t.key, group:t.group, actual:actual, target:t.target, rate:rate };
+  });
+}
+function renderPlanFields() {
+  var regWrap = document.getElementById('planFieldsRegular');
+  var adhWrap = document.getElementById('planFieldsAdhoc');
+  if (!regWrap || !adhWrap) return;
+  regWrap.innerHTML = ''; adhWrap.innerHTML = '';
+  TARGET_STATE.forEach(function(t){
+    var wrap = t.group === '정기' ? regWrap : adhWrap;
+    var div = document.createElement('div');
+    div.className = 'plan-field';
+    div.innerHTML =
+      '<label for="target-input-' + t.key + '">' + t.label + '</label>' +
+      '<div class="plan-input-wrap">' +
+        '<input type="number" min="0" id="target-input-' + t.key + '" value="' + t.target + '">' +
+        '<span class="unit">건</span>' +
+      '</div>';
+    wrap.appendChild(div);
+  });
+  updatePlanTotal();
+}
+function updatePlanTotal() {
+  var el = document.getElementById('planTotalLabel');
+  if (!el) return;
+  var sum = TARGET_STATE.reduce(function(s,t){ return s + t.target; }, 0);
+  el.textContent = '총 목표: ' + sum + '건';
+}
+function applyTargets() {
+  TARGET_STATE.forEach(function(t){
+    var el = document.getElementById('target-input-' + t.key);
+    if (!el) return;
+    var v = parseInt(el.value, 10);
+    t.target = (isNaN(v) || v < 0) ? 0 : v;
+  });
+  updatePlanTotal();
+  if (currentFuncCounts && Object.keys(currentFuncCounts).length) {
+    var aggTarget = buildTargetAgg(currentFuncCounts);
+    drawChart5(aggTarget);
+    renderTable5(aggTarget);
+    if (window.__lastAgg) window.__lastAgg.aggTarget = aggTarget;
+  }
+}
+function renderTable1(frames) {
+  var wrap = document.getElementById('table1Wrap');
+  if (!wrap || !frames || !frames.length) return;
+  var lastFrame = frames[frames.length - 1].data;
+  var sorted = lastFrame.slice().sort(function(a,b){ return b.value - a.value; });
+  
+  var html = '<table class="chart-data-table"><thead><tr><th>순위</th><th>소속 기관</th><th>누적 발급 건수</th></tr></thead><tbody>';
+  sorted.forEach(function(item, idx) {
+    html += '<tr>' +
+      '<td class="num-col">' + (idx + 1) + '</td>' +
+      '<td>' + item.name + '</td>' +
+      '<td class="num-col">' + item.value + '건</td>' +
+    '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+function renderTable2(data) {
+  var wrap = document.getElementById('table2Wrap');
+  if (!wrap || !data) return;
+
+  var order = ['정기표창', '총괄과', '정책과', '범예과', '여청과', '교통과'];
+  var dataMap = {};
+  data.forEach(function(d){ dataMap[d.name] = d.value; });
+
+  var orderedData = order.map(function(name){
+    return { name: name, value: dataMap[name] || 0 };
+  });
+
+  data.forEach(function(d){
+    if (order.indexOf(d.name) === -1) {
+      orderedData.push({ name: d.name, value: d.value });
+    }
+  });
+
+  var total = data.reduce(function(s, d){ return s + d.value; }, 0);
+  
+  var html = '<table class="chart-data-table"><thead><tr><th>구분</th>';
+  orderedData.forEach(function(item) {
+    html += '<th>' + item.name + '</th>';
+  });
+  html += '<th>합계</th></tr></thead><tbody>';
+
+  html += '<tr><td style="font-weight:700;">발급 건수</td>';
+  orderedData.forEach(function(item) {
+    html += '<td class="num-col">' + item.value + '건</td>';
+  });
+  html += '<td class="num-col" style="font-weight:700;color:var(--accent);">' + total + '건</td></tr>';
+
+  html += '<tr><td style="font-weight:700;">비율 (%)</td>';
+  orderedData.forEach(function(item) {
+    var ratio = total > 0 ? ((item.value / total) * 100).toFixed(1) : '0.0';
+    html += '<td class="num-col">' + ratio + '%</td>';
+  });
+  html += '<td class="num-col" style="font-weight:700;color:var(--accent);">100.0%</td></tr>';
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+function renderTable3(data) {
+  var wrap = document.getElementById('table3Wrap');
+  if (!wrap || !data) return;
+  var total = data.reduce(function(s, d){ return s + d.value; }, 0);
+  
+  var html = '<table class="chart-data-table"><thead><tr><th>계급</th><th>발급 건수</th><th>비율</th></tr></thead><tbody>';
+  data.forEach(function(item) {
+    var ratio = total > 0 ? ((item.value / total) * 100).toFixed(1) : '0.0';
+    html += '<tr>' +
+      '<td>' + item.name + '</td>' +
+      '<td class="num-col">' + item.value + '건</td>' +
+      '<td class="num-col">' + ratio + '%</td>' +
+    '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+function renderTable4(monthValues) {
+  var wrap = document.getElementById('table4Wrap');
+  if (!wrap || !monthValues) return;
+  var total = monthValues.reduce(function(s, v){ return s + v; }, 0);
+  
+  var html = '<table class="chart-data-table"><thead><tr>';
+  MONTH_LABELS.forEach(function(m){ html += '<th>' + m + '</th>'; });
+  html += '<th>합계</th></tr></thead><tbody><tr>';
+  monthValues.forEach(function(v){ html += '<td class="num-col">' + v + '건</td>'; });
+  html += '<td class="num-col" style="font-weight:700;color:var(--accent);">' + total + '건</td></tr></tbody></table>';
+  wrap.innerHTML = html;
+}
+function renderTable5(data) {
+  var wrap = document.getElementById('table5Wrap');
+  if (!wrap || !data) return;
+  
+  var totalTarget = data.reduce(function(s, item){ return s + item.target; }, 0);
+  var totalActual = data.reduce(function(s, item){ return s + item.actual; }, 0);
+  var totalRate = totalTarget > 0 ? Math.round((totalActual / totalTarget) * 100) : 0;
+
+  var html = '<table class="chart-data-table"><thead><tr><th>구분</th>';
+  data.forEach(function(item) {
+    html += '<th>' + item.category + '</th>';
+  });
+  html += '<th>합계</th></tr></thead><tbody>';
+
+  // 1행: 목표
+  html += '<tr><td style="font-weight:700;">목표 (건)</td>';
+  data.forEach(function(item) {
+    html += '<td class="num-col">' + item.target + '건</td>';
+  });
+  html += '<td class="num-col" style="font-weight:700;">' + totalTarget + '건</td></tr>';
+
+  // 2행: 실적
+  html += '<tr><td style="font-weight:700;">실적 (건)</td>';
+  data.forEach(function(item) {
+    html += '<td class="num-col">' + item.actual + '건</td>';
+  });
+  html += '<td class="num-col" style="font-weight:700;color:var(--accent);">' + totalActual + '건</td></tr>';
+
+  // 3행: 달성률
+  html += '<tr><td style="font-weight:700;">달성률 (%)</td>';
+  data.forEach(function(item) {
+    html += '<td class="num-col" style="color:' + (item.rate >= 100 ? '#059669' : '#ea580c') + ';">' + item.rate + '%</td>';
+  });
+  html += '<td class="num-col" style="font-weight:700;color:' + (totalRate >= 100 ? '#059669' : '#ea580c') + ';">' + totalRate + '%</td></tr>';
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+var GN_GEO={"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"진주"},"geometry":{"type":"Polygon","coordinates":[[[128.0109,35.1115],[128.0012,35.1173],[128.003,35.1336],[127.9972,35.1443],[128.0015,35.1486],[127.9943,35.1559],[127.98,35.1588],[127.9713,35.1534],[127.964,35.1575],[127.9501,35.1543],[127.9369,35.1581],[127.9398,35.1663],[127.9378,35.1696],[127.908,35.1842],[127.8934,35.1968],[127.8944,35.2094],[127.8878,35.2168],[127.8903,35.2266],[127.9089,35.2241],[127.9117,35.241],[127.9212,35.2523],[127.9248,35.2493],[127.9381,35.2497],[127.9475,35.2416],[127.9673,35.2468],[127.972,35.2545],[127.9735,35.27],[127.983,35.2708],[127.9853,35.2738],[127.9861,35.287],[127.9958,35.2866],[128.0151,35.3035],[128.0345,35.308],[128.0413,35.3039],[128.0455,35.3062],[128.0524,35.3129],[128.0502,35.3209],[128.0588,35.3337],[128.0699,35.3326],[128.0801,35.3369],[128.1018,35.3354],[128.1158,35.3303],[128.1545,35.3512],[128.1638,35.3422],[128.1643,35.3362],[128.1785,35.3225],[128.1729,35.3081],[128.1774,35.2993],[128.1746,35.2922],[128.18,35.2858],[128.1803,35.2793],[128.1952,35.2661],[128.1941,35.2564],[128.2009,35.2536],[128.2056,35.263],[128.2186,35.2649],[128.2345,35.2541],[128.2742,35.2575],[128.2861,35.2518],[128.2935,35.2536],[128.2991,35.2483],[128.2943,35.2412],[128.3037,35.2375],[128.3079,35.2296],[128.3074,35.2218],[128.3183,35.2218],[128.3298,35.2068],[128.3528,35.2094],[128.3681,35.1925],[128.3614,35.1623],[128.3623,35.1522],[128.3587,35.1469],[128.3622,35.1419],[128.3571,35.1385],[128.3579,35.135],[128.3489,35.131],[128.348,35.1268],[128.3383,35.1278],[128.3281,35.1242],[128.3223,35.1295],[128.3159,35.1294],[128.3092,35.1254],[128.2999,35.1254],[128.2889,35.1313],[128.2696,35.1316],[128.2639,35.127],[128.2419,35.1262],[128.2415,35.1208],[128.2288,35.1169],[128.2271,35.1138],[128.2109,35.115],[128.2002,35.1077],[128.1984,35.1036],[128.201,35.1002],[128.1973,35.096],[128.1909,35.0974],[128.1875,35.0885],[128.1906,35.0768],[128.2113,35.0737],[128.1973,35.0659],[128.1846,35.0502],[128.1789,35.0535],[128.1724,35.052],[128.1629,35.066],[128.1567,35.0658],[128.1487,35.0753],[128.153,35.0808],[128.1626,35.0798],[128.1685,35.0834],[128.1685,35.0887],[128.1733,35.0941],[128.163,35.1015],[128.1579,35.1012],[128.154,35.1106],[128.1462,35.1151],[128.1232,35.115],[128.109,35.1052],[128.0982,35.1065],[128.0911,35.1009],[128.0911,35.1158],[128.0867,35.1201],[128.0757,35.1231],[128.0696,35.1288],[128.0502,35.1312],[128.049,35.1245],[128.0438,35.1206],[128.028,35.1227],[128.0208,35.1171],[128.0219,35.1148],[128.0109,35.1115]]]}},{"type":"Feature","properties":{"name":"통영"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.1786,34.561],[128.1834,34.563],[128.1849,34.5719],[128.1901,34.5719],[128.1852,34.5602],[128.1786,34.561]]],[[[128.2992,34.6177],[128.2978,34.6216],[128.3054,34.6257],[128.3093,34.6162],[128.2992,34.6177]]],[[[128.3152,34.6236],[128.3266,34.62],[128.3221,34.6193],[128.3152,34.6236]]],[[[128.2742,34.6401],[128.2733,34.6352],[128.2652,34.6343],[128.2747,34.6249],[128.2844,34.6387],[128.2905,34.6411],[128.2992,34.6381],[128.2938,34.635],[128.2967,34.6313],[128.2899,34.6301],[128.2875,34.6266],[128.2896,34.6198],[128.2756,34.6192],[128.2633,34.6273],[128.256,34.619],[128.2442,34.6183],[128.2458,34.6144],[128.2433,34.6115],[128.2358,34.6115],[128.2308,34.6171],[128.2416,34.6189],[128.2427,34.6226],[128.2345,34.6285],[128.2373,34.6348],[128.2294,34.6305],[128.2251,34.6324],[128.2234,34.638],[128.2352,34.6411],[128.2276,34.6489],[128.234,34.6531],[128.2369,34.6509],[128.2426,34.6527],[128.2742,34.6401]]],[[[128.3484,34.6621],[128.3508,34.6552],[128.3414,34.6579],[128.3395,34.6628],[128.3484,34.6621]]],[[[128.2575,34.6606],[128.2573,34.661],[128.2605,34.6614],[128.2575,34.6606]]],[[[128.3144,34.6598],[128.3153,34.6639],[128.3175,34.6588],[128.3144,34.6598]]],[[[128.2453,34.6629],[128.243,34.6665],[128.2547,34.6683],[128.2574,34.6662],[128.2541,34.6619],[128.2453,34.6629]]],[[[128.2628,34.6665],[128.2667,34.6699],[128.269,34.666],[128.2628,34.6665]]],[[[128.302,34.6708],[128.3052,34.6714],[128.3067,34.6678],[128.3027,34.6658],[128.302,34.6708]]],[[[128.3065,34.6731],[128.308,34.6738],[128.3088,34.6722],[128.3071,34.6705],[128.3065,34.6731]]],[[[128.2767,34.6741],[128.2791,34.6757],[128.2795,34.6742],[128.2767,34.6741]]],[[[128.2336,34.678],[128.2465,34.6781],[128.2526,34.6813],[128.2543,34.6748],[128.2601,34.675],[128.244,34.6676],[128.2419,34.671],[128.2219,34.6729],[128.2183,34.6804],[128.2223,34.6802],[128.2236,34.6755],[128.2286,34.6734],[128.2336,34.678]]],[[[128.2595,34.6807],[128.2593,34.6811],[128.2633,34.6828],[128.2679,34.6787],[128.2595,34.6807]]],[[[128.2876,34.6873],[128.279,34.6875],[128.2852,34.6916],[128.2876,34.6873]]],[[[128.191,34.7115],[128.1993,34.706],[128.2024,34.6911],[128.1976,34.6884],[128.1937,34.6921],[128.1838,34.6903],[128.1676,34.702],[128.168,34.707],[128.1762,34.7117],[128.191,34.7115]]],[[[128.2992,34.7523],[128.2981,34.749],[128.3027,34.7457],[128.2925,34.7479],[128.2866,34.7593],[128.2945,34.7632],[128.308,34.7564],[128.3067,34.7515],[128.2992,34.7523]]],[[[128.2483,34.7962],[128.2525,34.7955],[128.2523,34.7943],[128.2483,34.7962]]],[[[128.2552,34.8037],[128.256,34.8055],[128.2579,34.8019],[128.257,34.7994],[128.2552,34.8037]]],[[[128.3428,34.8179],[128.343,34.8191],[128.345,34.8187],[128.3428,34.8179]]],[[[128.25,34.825],[128.2654,34.8184],[128.2664,34.8154],[128.2604,34.8091],[128.2548,34.808],[128.2457,34.8097],[128.2448,34.8133],[128.2384,34.8109],[128.2431,34.8085],[128.2458,34.8012],[128.2423,34.7948],[128.2387,34.7947],[128.2367,34.8012],[128.2255,34.7997],[128.2225,34.8024],[128.2238,34.8077],[128.2086,34.8081],[128.2097,34.8116],[128.2155,34.8126],[128.2135,34.815],[128.1983,34.8179],[128.2008,34.8254],[128.2113,34.8216],[128.2066,34.8274],[128.2175,34.8392],[128.2252,34.8381],[128.2366,34.8416],[128.25,34.825]]],[[[128.1772,34.8188],[128.1735,34.8206],[128.1776,34.822],[128.1772,34.8188]]],[[[128.1438,34.8314],[128.1417,34.8245],[128.1334,34.8237],[128.1245,34.8313],[128.1271,34.8356],[128.1438,34.8314]]],[[[128.3143,34.8306],[128.3136,34.8329],[128.3196,34.8357],[128.3143,34.8306]]],[[[128.1577,34.8358],[128.1572,34.8375],[128.1595,34.8365],[128.1577,34.8358]]],[[[128.2113,34.8519],[128.2231,34.8525],[128.233,34.8452],[128.2285,34.8417],[128.2216,34.844],[128.2196,34.8415],[128.2037,34.8417],[128.1992,34.8315],[128.1899,34.8257],[128.1795,34.8287],[128.1789,34.8316],[128.1839,34.8341],[128.1822,34.8374],[128.172,34.8383],[128.1669,34.8419],[128.1672,34.8512],[128.1704,34.8539],[128.1958,34.8605],[128.2105,34.8555],[128.2113,34.8519]]],[[[128.3366,34.8689],[128.3328,34.8712],[128.3352,34.8713],[128.3389,34.8685],[128.3366,34.8689]]],[[[128.3247,34.9226],[128.3191,34.9211],[128.3184,34.9237],[128.3224,34.9269],[128.3247,34.9226]]],[[[128.33,34.9261],[128.3337,34.9281],[128.3317,34.9227],[128.329,34.9218],[128.33,34.9261]]],[[[128.3402,34.9318],[128.3428,34.9312],[128.3426,34.9309],[128.3385,34.9299],[128.3402,34.9318]]],[[[128.3881,34.6378],[128.3941,34.6398],[128.3946,34.6374],[128.3896,34.6356],[128.3881,34.6378]]],[[[128.3679,34.6463],[128.3712,34.6409],[128.3789,34.645],[128.3813,34.64],[128.3757,34.6385],[128.3791,34.633],[128.3621,34.6427],[128.3562,34.6387],[128.3457,34.6414],[128.344,34.6496],[128.3535,34.652],[128.3679,34.6463]]],[[[128.4226,34.7266],[128.427,34.7328],[128.43,34.7287],[128.4271,34.7194],[128.4226,34.7266]]],[[[128.4066,34.7295],[128.402,34.7285],[128.3922,34.7361],[128.3998,34.7407],[128.4067,34.7346],[128.4066,34.7295]]],[[[128.3919,34.7368],[128.3781,34.7378],[128.3807,34.7412],[128.3867,34.7411],[128.3919,34.7368]]],[[[128.4165,34.744],[128.4148,34.7465],[128.4041,34.7415],[128.4031,34.7458],[128.3988,34.7468],[128.4042,34.7504],[128.42,34.7476],[128.4213,34.7549],[128.4245,34.7561],[128.4264,34.7544],[128.4224,34.7456],[128.4165,34.744]]],[[[128.3944,34.7511],[128.3913,34.7543],[128.3959,34.7527],[128.4012,34.7558],[128.4003,34.7504],[128.3944,34.7511]]],[[[128.4087,34.7525],[128.4038,34.7525],[128.4055,34.755],[128.4082,34.7555],[128.4087,34.7525]]],[[[128.3896,34.7654],[128.3897,34.7666],[128.3923,34.7641],[128.3896,34.7654]]],[[[128.3665,34.771],[128.3692,34.7712],[128.3688,34.7695],[128.3665,34.771]]],[[[128.3773,34.7796],[128.3809,34.7809],[128.3798,34.7784],[128.3773,34.7796]]],[[[128.3687,34.7864],[128.3743,34.7829],[128.3721,34.7759],[128.3579,34.7747],[128.3555,34.7796],[128.3618,34.7799],[128.3625,34.7848],[128.3687,34.7864]]],[[[128.3581,34.785],[128.3582,34.7871],[128.3623,34.7859],[128.3581,34.785]]],[[[128.3297,34.8299],[128.337,34.8274],[128.3326,34.8345],[128.34,34.8288],[128.3368,34.842],[128.3422,34.8416],[128.3444,34.8315],[128.3488,34.8353],[128.3482,34.8421],[128.3538,34.8428],[128.3591,34.838],[128.3561,34.8323],[128.3651,34.8352],[128.3664,34.8309],[128.371,34.8342],[128.3784,34.8295],[128.3862,34.8145],[128.3839,34.8296],[128.3942,34.825],[128.4042,34.8285],[128.4045,34.8318],[128.402,34.8359],[128.399,34.8352],[128.3937,34.829],[128.3913,34.8354],[128.3858,34.8329],[128.3791,34.8359],[128.388,34.8395],[128.3874,34.8421],[128.3828,34.8437],[128.3771,34.8397],[128.3712,34.8446],[128.3772,34.8453],[128.3678,34.8501],[128.3662,34.8539],[128.3697,34.8506],[128.3728,34.8535],[128.3774,34.8518],[128.3834,34.8572],[128.3836,34.8617],[128.387,34.8597],[128.3887,34.8633],[128.3965,34.8636],[128.397,34.8585],[128.4004,34.8627],[128.4133,34.8591],[128.4203,34.863],[128.415,34.8673],[128.4134,34.8644],[128.4077,34.8672],[128.4052,34.8652],[128.3847,34.8684],[128.3896,34.8747],[128.3809,34.8728],[128.3847,34.8818],[128.3806,34.8889],[128.3762,34.8909],[128.3804,34.8856],[128.3769,34.8819],[128.3717,34.8829],[128.3725,34.8756],[128.3768,34.8713],[128.3749,34.8692],[128.3682,34.8721],[128.3557,34.8707],[128.357,34.8799],[128.3531,34.8788],[128.349,34.887],[128.3512,34.8765],[128.3483,34.8726],[128.3412,34.8743],[128.3401,34.8822],[128.3335,34.8826],[128.3383,34.8775],[128.3283,34.8753],[128.3246,34.8794],[128.3285,34.8857],[128.3167,34.8797],[128.3091,34.8936],[128.2999,34.898],[128.298,34.9022],[128.3122,34.9092],[128.3504,34.9057],[128.3554,34.9093],[128.3509,34.9157],[128.3543,34.9192],[128.3459,34.9214],[128.3506,34.9234],[128.3436,34.9256],[128.3403,34.924],[128.3454,34.929],[128.3459,34.939],[128.391,34.9519],[128.3889,34.9609],[128.4003,34.9642],[128.4012,34.971],[128.4158,34.9668],[128.4239,34.9756],[128.4322,34.9766],[128.443,34.9729],[128.4374,34.9659],[128.4405,34.9657],[128.4403,34.9623],[128.4315,34.9568],[128.4316,34.9442],[128.4262,34.9417],[128.4301,34.9386],[128.4288,34.9363],[128.4368,34.9317],[128.4295,34.9281],[128.4308,34.914],[128.424,34.91],[128.4267,34.904],[128.4204,34.8935],[128.4236,34.8835],[128.4214,34.8732],[128.4342,34.881],[128.434,34.8846],[128.4307,34.8834],[128.4315,34.8883],[128.4452,34.8889],[128.4388,34.8929],[128.444,34.9002],[128.451,34.9029],[128.4383,34.9116],[128.4402,34.9135],[128.4536,34.9146],[128.4526,34.9107],[128.4609,34.905],[128.454,34.9007],[128.4643,34.8997],[128.4654,34.8923],[128.4734,34.8941],[128.4751,34.8904],[128.4689,34.8875],[128.4714,34.8846],[128.4679,34.8819],[128.4672,34.8716],[128.4601,34.8727],[128.4604,34.8798],[128.4574,34.8823],[128.4556,34.8751],[128.4524,34.8733],[128.4565,34.8647],[128.4501,34.8677],[128.447,34.8656],[128.4543,34.8551],[128.4507,34.8516],[128.4523,34.8465],[128.4412,34.8424],[128.4337,34.8444],[128.4328,34.8413],[128.4419,34.8407],[128.4354,34.8384],[128.4275,34.8394],[128.4256,34.8444],[128.4264,34.8387],[128.4226,34.8381],[128.4233,34.8333],[128.4409,34.8281],[128.4396,34.8135],[128.4424,34.804],[128.4367,34.802],[128.4336,34.8085],[128.4316,34.806],[128.4315,34.8011],[128.4403,34.7949],[128.4341,34.7888],[128.4196,34.7924],[128.4215,34.7885],[128.4357,34.7819],[128.424,34.77],[128.4239,34.762],[128.4213,34.7652],[128.4065,34.7622],[128.4042,34.7642],[128.4066,34.7683],[128.3975,34.7652],[128.3946,34.7746],[128.3971,34.7795],[128.3914,34.7798],[128.3873,34.7758],[128.3858,34.7806],[128.3911,34.7865],[128.3885,34.7903],[128.3804,34.7927],[128.3834,34.7968],[128.3748,34.7946],[128.3777,34.7936],[128.3752,34.7885],[128.3733,34.7939],[128.3636,34.7963],[128.3719,34.8001],[128.3723,34.8031],[128.3781,34.7987],[128.3805,34.806],[128.3758,34.8077],[128.381,34.812],[128.3789,34.8152],[128.3521,34.825],[128.3455,34.8253],[128.3366,34.8171],[128.3297,34.8299]]],[[[128.3359,34.9217],[128.3375,34.9269],[128.3403,34.924],[128.3359,34.9217]]],[[[128.3604,34.8184],[128.3577,34.8147],[128.3636,34.8151],[128.3694,34.8112],[128.3463,34.8172],[128.3505,34.8221],[128.3604,34.8184]]],[[[128.355,34.8515],[128.3544,34.8523],[128.3579,34.8529],[128.3588,34.8506],[128.355,34.8515]]],[[[128.351,34.8634],[128.3434,34.8646],[128.3483,34.8674],[128.351,34.8634]]],[[[128.3741,34.8779],[128.3752,34.8789],[128.3768,34.8762],[128.3741,34.8779]]],[[[128.421,34.8941],[128.4243,34.8968],[128.4254,34.8951],[128.4236,34.8894],[128.421,34.8941]]],[[[128.4373,34.9276],[128.4399,34.926],[128.4369,34.9244],[128.4348,34.9244],[128.4373,34.9276]]],[[[128.433,34.9442],[128.4359,34.9445],[128.4349,34.9419],[128.433,34.9442]]],[[[128.4354,34.5407],[128.4469,34.5481],[128.4455,34.5428],[128.4354,34.5372],[128.4354,34.5407]]],[[[128.5451,34.6186],[128.5454,34.6208],[128.5492,34.6217],[128.5501,34.6183],[128.5451,34.6186]]],[[[128.5453,34.6279],[128.556,34.6313],[128.5564,34.6283],[128.5518,34.6217],[128.5453,34.6279]]],[[[128.5847,34.6412],[128.5778,34.64],[128.5719,34.6332],[128.5633,34.6322],[128.5598,34.6355],[128.5704,34.6411],[128.5773,34.6512],[128.5804,34.6501],[128.5784,34.6459],[128.583,34.6454],[128.5847,34.6412]]],[[[128.5737,34.6533],[128.5717,34.6562],[128.5765,34.658],[128.5794,34.6558],[128.5737,34.6533]]],[[[128.5739,34.6825],[128.5781,34.6888],[128.5844,34.681],[128.5739,34.6825]]],[[[128.5439,34.6973],[128.5412,34.6998],[128.5487,34.7008],[128.5487,34.6962],[128.5439,34.6973]]],[[[128.5574,34.7027],[128.5551,34.7045],[128.5587,34.7054],[128.5574,34.7027]]],[[[128.5597,34.7161],[128.5661,34.7065],[128.5603,34.7071],[128.5525,34.717],[128.5597,34.7161]]],[[[128.4611,34.7174],[128.4672,34.7067],[128.4569,34.7023],[128.451,34.7041],[128.4476,34.7084],[128.4504,34.7137],[128.4598,34.7179],[128.4544,34.7264],[128.4555,34.73],[128.4643,34.736],[128.4719,34.7293],[128.4611,34.7174]]],[[[128.4524,34.7222],[128.4536,34.7232],[128.4545,34.7222],[128.4528,34.72],[128.4524,34.7222]]],[[[128.5365,34.7334],[128.5362,34.7294],[128.5296,34.7269],[128.5198,34.7285],[128.5228,34.7331],[128.5365,34.7334]]],[[[128.4813,34.7351],[128.483,34.7375],[128.4808,34.7395],[128.4668,34.739],[128.4658,34.7423],[128.4751,34.7468],[128.4851,34.7454],[128.4942,34.7505],[128.5026,34.7395],[128.5151,34.7364],[128.5122,34.7328],[128.5044,34.732],[128.5015,34.7382],[128.4965,34.7313],[128.4813,34.7351]]],[[[128.5344,34.7648],[128.5301,34.7616],[128.5315,34.7577],[128.538,34.757],[128.5452,34.7616],[128.559,34.76],[128.5608,34.756],[128.5539,34.7536],[128.561,34.7504],[128.5513,34.7479],[128.5366,34.7545],[128.5109,34.7587],[128.5101,34.7662],[128.5344,34.7648]]],[[[128.5293,34.766],[128.5291,34.7665],[128.5314,34.7668],[128.5293,34.766]]],[[[128.4606,34.7795],[128.4637,34.7803],[128.4639,34.779],[128.4615,34.7752],[128.4606,34.7795]]],[[[128.4954,34.7871],[128.498,34.7866],[128.4979,34.7856],[128.4954,34.7871]]],[[[128.4788,34.8141],[128.4795,34.8086],[128.4845,34.8136],[128.4896,34.8126],[128.4853,34.8074],[128.4919,34.8015],[128.4899,34.7957],[128.4935,34.7827],[128.5049,34.7846],[128.5051,34.7811],[128.511,34.7789],[128.5087,34.7666],[128.5012,34.7648],[128.4911,34.7571],[128.4786,34.7621],[128.475,34.7587],[128.4694,34.7607],[128.4728,34.7755],[128.4685,34.7831],[128.4647,34.7816],[128.4593,34.7865],[128.4634,34.7969],[128.4613,34.8061],[128.4687,34.8009],[128.4661,34.788],[128.4686,34.7952],[128.4727,34.797],[128.4728,34.8038],[128.4765,34.8047],[128.4856,34.7978],[128.4783,34.806],[128.4686,34.8046],[128.4668,34.8105],[128.4639,34.811],[128.4682,34.8177],[128.478,34.8159],[128.4842,34.8183],[128.4836,34.8152],[128.4788,34.8141]]],[[[128.5127,34.7935],[128.5106,34.7959],[128.5194,34.7983],[128.52,34.7918],[128.5127,34.7935]]],[[[128.5112,34.8004],[128.5078,34.7993],[128.505,34.787],[128.5,34.7925],[128.4986,34.7899],[128.4947,34.7914],[128.498,34.8025],[128.5112,34.8004]]],[[[128.4911,34.8119],[128.4913,34.8131],[128.4994,34.8115],[128.4948,34.8091],[128.4911,34.8119]]],[[[128.4558,34.812],[128.46,34.8148],[128.459,34.8119],[128.456,34.8095],[128.4558,34.812]]],[[[128.4661,34.8679],[128.4681,34.8695],[128.4692,34.865],[128.4664,34.8633],[128.4661,34.8679]]],[[[128.4727,34.9149],[128.4797,34.9092],[128.4766,34.9046],[128.466,34.9058],[128.4637,34.9107],[128.468,34.9179],[128.4648,34.9209],[128.4748,34.9178],[128.4727,34.9149]]],[[[128.4832,34.9161],[128.4857,34.9172],[128.4865,34.9159],[128.4832,34.9161]]],[[[128.4903,34.9293],[128.485,34.9303],[128.4874,34.9411],[128.4915,34.9328],[128.4903,34.9293]]],[[[128.4905,34.9536],[128.4838,34.9547],[128.4833,34.9661],[128.4901,34.966],[128.4852,34.9599],[128.4905,34.9536]]]]}},{"type":"Feature","properties":{"name":"사천"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.0431,34.9235],[128.0462,34.9223],[128.0457,34.9217],[128.0431,34.9235]]],[[[128.028,34.927],[128.029,34.9298],[128.0317,34.9274],[128.028,34.927]]],[[[128.0279,34.9354],[128.0279,34.9382],[128.0337,34.9362],[128.0325,34.9338],[128.0279,34.9354]]],[[[128.0533,34.9295],[128.0476,34.9259],[128.0435,34.9245],[128.0367,34.9186],[128.0327,34.9246],[128.0347,34.9274],[128.0409,34.9235],[128.0422,34.9267],[128.048,34.9266],[128.0523,34.9308],[128.0378,34.9422],[128.0379,34.9476],[128.0294,34.9576],[128.0459,34.9675],[128.0521,34.9775],[128.0453,34.9802],[128.0383,34.9958],[128.0395,35.0031],[128.0488,35.0115],[128.0496,35.0161],[128.0445,35.0242],[128.0377,35.018],[128.0344,35.0232],[128.0421,35.032],[128.0383,35.0374],[128.0413,35.0469],[128.0384,35.0487],[128.0391,35.056],[128.0447,35.0669],[128.0617,35.0787],[128.0559,35.0803],[128.0586,35.0843],[128.0561,35.087],[128.0525,35.0795],[128.0328,35.0684],[128.0351,35.0623],[128.0289,35.0591],[128.0261,35.0532],[128.0314,35.0496],[128.0268,35.0427],[128.0261,35.0334],[128.0212,35.0283],[128.0087,35.0302],[128.0031,35.0349],[128.0021,35.0421],[127.9947,35.0455],[127.9854,35.0451],[127.9819,35.0358],[127.9765,35.0333],[127.988,35.0335],[127.9888,35.0396],[127.9961,35.038],[127.9961,35.0319],[128.0093,35.0226],[128.0084,35.0135],[128.0189,35.0104],[128.0203,35.0039],[128.0149,34.991],[128.0077,34.9959],[128.0103,34.987],[128.0082,34.9823],[128.0035,34.9832],[128.0054,34.9881],[127.9997,34.9835],[128.0014,34.9903],[127.9974,34.9959],[127.9936,34.9916],[127.9967,34.9877],[127.9952,34.985],[127.9894,34.9891],[127.9879,34.9855],[127.9916,34.981],[127.9883,34.9769],[127.9827,34.9776],[127.9723,34.9863],[127.972,34.9937],[127.9636,34.9943],[127.9572,34.984],[127.9491,34.9839],[127.9534,34.9807],[127.9487,34.9787],[127.9534,34.9755],[127.9478,34.9766],[127.9347,34.9818],[127.9367,34.9846],[127.9434,34.9842],[127.9383,34.989],[127.9335,34.9854],[127.9316,34.9922],[127.9344,34.9967],[127.9396,34.993],[127.9381,34.9974],[127.9443,34.9993],[127.9356,34.9979],[127.941,35.0017],[127.94,35.0041],[127.9356,35.0041],[127.9284,35.0126],[127.9222,35.0149],[127.9235,35.0418],[127.9312,35.0479],[127.9203,35.0642],[127.9144,35.0646],[127.9119,35.0737],[127.9046,35.0794],[127.8958,35.0792],[127.8915,35.0864],[127.9017,35.0876],[127.9023,35.0944],[127.9094,35.0975],[127.8993,35.108],[127.911,35.1188],[127.9026,35.125],[127.8856,35.1303],[127.88,35.148],[127.8856,35.1474],[127.8885,35.1511],[127.8965,35.1528],[127.8961,35.1566],[127.9096,35.1486],[127.9216,35.1502],[127.9298,35.1448],[127.9316,35.1495],[127.9424,35.1557],[127.9622,35.1579],[127.9713,35.1536],[127.9799,35.159],[127.9931,35.1567],[128.0017,35.1486],[127.9974,35.1443],[128.0032,35.1336],[128.0013,35.1174],[128.0056,35.1132],[128.0193,35.1124],[128.0221,35.1142],[128.0206,35.1173],[128.028,35.1229],[128.0436,35.1207],[128.0488,35.1246],[128.0475,35.1277],[128.0508,35.1314],[128.0697,35.129],[128.0758,35.1233],[128.0869,35.1203],[128.0913,35.1159],[128.0912,35.1011],[128.098,35.1066],[128.1089,35.1054],[128.1212,35.1146],[128.1342,35.1171],[128.1476,35.1147],[128.1542,35.1107],[128.158,35.1013],[128.1631,35.1017],[128.1731,35.0949],[128.1686,35.0833],[128.1626,35.0796],[128.153,35.0806],[128.1485,35.077],[128.1568,35.0659],[128.163,35.0662],[128.1725,35.0521],[128.1789,35.0537],[128.1847,35.0503],[128.1801,35.0382],[128.1726,35.031],[128.1628,35.0275],[128.1581,35.0081],[128.1702,34.9845],[128.1662,34.9832],[128.1482,34.9912],[128.1336,34.9791],[128.1342,34.963],[128.1233,34.949],[128.1227,34.9387],[128.1144,34.9337],[128.1192,34.9214],[128.1003,34.925],[128.0982,34.9202],[128.0958,34.9262],[128.0855,34.9177],[128.0877,34.9261],[128.0778,34.9267],[128.0745,34.9227],[128.0717,34.9271],[128.0533,34.9295]]],[[[128.0289,34.9425],[128.0298,34.9466],[128.0323,34.9439],[128.0289,34.9425]]],[[[127.9692,34.9617],[127.9717,34.9635],[127.9723,34.9623],[127.9692,34.9617]]],[[[127.9464,34.964],[127.9465,34.9644],[127.9487,34.9638],[127.9487,34.9614],[127.9464,34.964]]],[[[127.9607,34.9638],[127.9668,34.9659],[127.9668,34.9645],[127.9634,34.961],[127.9607,34.9638]]],[[[127.9737,34.9804],[127.9852,34.9671],[127.9882,34.9687],[127.9869,34.9734],[127.9949,34.9711],[127.995,34.9687],[127.9819,34.9634],[127.9687,34.9679],[127.964,34.9709],[127.9621,34.98],[127.9737,34.9804]]],[[[127.9936,34.9752],[127.996,34.978],[127.9984,34.9744],[127.9946,34.9725],[127.9936,34.9752]]],[[[127.9344,34.9771],[127.9345,34.9789],[127.9388,34.9784],[127.9344,34.9771]]],[[[127.9654,34.9898],[127.9696,34.9907],[127.9714,34.984],[127.9666,34.9829],[127.9654,34.9898]]],[[[128.0763,34.894],[128.0804,34.8886],[128.0751,34.8856],[128.071,34.888],[128.0729,34.9102],[128.0808,34.9076],[128.0788,34.9043],[128.0825,34.9027],[128.0797,34.901],[128.0845,34.8959],[128.0763,34.894]]],[[[128.0568,34.902],[128.0602,34.9026],[128.0603,34.9005],[128.0568,34.902]]],[[[128.0814,34.9089],[128.085,34.9092],[128.0837,34.9068],[128.0814,34.9089]]],[[[128.0619,34.9083],[128.0646,34.9089],[128.0642,34.9071],[128.0619,34.9083]]]]}},{"type":"Feature","properties":{"name":"김해(중부+서부)"},"geometry":{"type":"Polygon","coordinates":[[[128.8794,35.162],[128.8746,35.1597],[128.8748,35.1516],[128.8704,35.152],[128.8654,35.1579],[128.866,35.1668],[128.8637,35.1673],[128.8467,35.1652],[128.8434,35.1579],[128.8374,35.1592],[128.828,35.1557],[128.8158,35.1603],[128.7859,35.1573],[128.7767,35.1592],[128.7628,35.1683],[128.7411,35.1669],[128.7444,35.1845],[128.7475,35.1922],[128.7519,35.1948],[128.7513,35.2012],[128.7452,35.2056],[128.7297,35.2059],[128.7247,35.2114],[128.7204,35.2261],[128.7245,35.2406],[128.7192,35.2434],[128.7048,35.2821],[128.7056,35.2867],[128.6946,35.3078],[128.6969,35.3105],[128.7166,35.3101],[128.7114,35.3153],[128.7135,35.3227],[128.7177,35.3257],[128.733,35.3158],[128.7392,35.3174],[128.7426,35.3216],[128.7418,35.3315],[128.75,35.3324],[128.7502,35.34],[128.7522,35.3347],[128.7546,35.3355],[128.7621,35.3475],[128.7833,35.3448],[128.7914,35.3479],[128.7986,35.3564],[128.7972,35.3696],[128.8094,35.3794],[128.8338,35.3838],[128.8603,35.3951],[128.8705,35.3902],[128.874,35.3765],[128.8815,35.3681],[128.9168,35.3623],[128.9435,35.3387],[128.9676,35.3298],[128.9743,35.3104],[128.9826,35.2974],[129.003,35.2861],[129.0127,35.2733],[129.0111,35.2616],[128.9977,35.2343],[128.9595,35.225],[128.9524,35.2242],[128.9448,35.2278],[128.9235,35.216],[128.9166,35.2169],[128.9123,35.2225],[128.9088,35.2205],[128.9096,35.223],[128.9052,35.2201],[128.9103,35.2149],[128.8842,35.2136],[128.8705,35.2017],[128.8761,35.1882],[128.8817,35.1829],[128.8803,35.172],[128.8728,35.1728],[128.8794,35.162]]]}},{"type":"Feature","properties":{"name":"밀양"},"geometry":{"type":"Polygon","coordinates":[[[128.7833,35.3446],[128.7708,35.348],[128.7362,35.3479],[128.712,35.3668],[128.6911,35.3784],[128.6727,35.3799],[128.6562,35.3725],[128.6474,35.3795],[128.6516,35.382],[128.6498,35.3851],[128.6387,35.3844],[128.6444,35.3884],[128.647,35.3965],[128.6458,35.4131],[128.651,35.4255],[128.6446,35.4327],[128.636,35.4348],[128.6324,35.4468],[128.626,35.4516],[128.6151,35.4458],[128.6025,35.4512],[128.583,35.4537],[128.5772,35.4598],[128.5792,35.4663],[128.5729,35.4745],[128.571,35.4923],[128.5746,35.5019],[128.5775,35.5058],[128.5858,35.5051],[128.5917,35.5149],[128.5823,35.5242],[128.5817,35.535],[128.577,35.537],[128.5849,35.5391],[128.5911,35.5368],[128.5936,35.5405],[128.5855,35.5538],[128.5895,35.5603],[128.5839,35.567],[128.5852,35.5798],[128.5937,35.5846],[128.6068,35.5805],[128.6311,35.5868],[128.6359,35.5842],[128.6436,35.5924],[128.6553,35.5981],[128.6649,35.5944],[128.6909,35.5947],[128.696,35.5833],[128.7033,35.5786],[128.7241,35.5811],[128.7574,35.5678],[128.7681,35.5706],[128.7863,35.566],[128.7968,35.5746],[128.8011,35.5883],[128.8116,35.5896],[128.8262,35.5968],[128.8343,35.5973],[128.843,35.5892],[128.8516,35.5947],[128.8583,35.6061],[128.871,35.6182],[128.8747,35.635],[128.8826,35.6348],[128.8855,35.6299],[128.8982,35.6319],[128.9117,35.638],[128.9149,35.6455],[128.9197,35.6471],[128.9234,35.6467],[128.9242,35.637],[128.941,35.6332],[128.9592,35.6204],[128.9599,35.6154],[128.9717,35.6141],[128.9792,35.6084],[128.9861,35.6081],[129.0033,35.6202],[129.0076,35.616],[129.0212,35.615],[129.0261,35.6007],[129.0203,35.5849],[128.9954,35.5688],[128.971,35.5606],[128.9737,35.5523],[128.9808,35.5461],[128.993,35.5481],[128.9982,35.5394],[128.9888,35.5222],[128.9892,35.5164],[128.9775,35.5078],[128.9612,35.5098],[128.9533,35.5004],[128.9673,35.4907],[128.9627,35.4853],[128.9684,35.4726],[128.9672,35.4618],[128.95,35.4544],[128.9422,35.4565],[128.9189,35.4516],[128.9065,35.4389],[128.9222,35.4259],[128.9236,35.4211],[128.9136,35.4155],[128.9035,35.42],[128.8915,35.4145],[128.8909,35.4042],[128.8788,35.397],[128.8807,35.3865],[128.8726,35.3804],[128.8703,35.3901],[128.8614,35.395],[128.8339,35.3836],[128.8096,35.3793],[128.7974,35.3695],[128.7988,35.3563],[128.7922,35.3483],[128.7833,35.3446]]]}},{"type":"Feature","properties":{"name":"거제"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.6077,34.6951],[128.61,34.6966],[128.612,34.6928],[128.6087,34.692],[128.6077,34.6951]]],[[[128.5977,34.6951],[128.6006,34.6958],[128.6006,34.6945],[128.5977,34.6951]]],[[[128.5323,34.7881],[128.5352,34.7876],[128.535,34.7869],[128.5313,34.7854],[128.5323,34.7881]]],[[[128.6701,34.78],[128.6578,34.7739],[128.6463,34.7781],[128.6414,34.7735],[128.6384,34.763],[128.65,34.7508],[128.6476,34.7471],[128.6529,34.7428],[128.6621,34.7423],[128.6685,34.7459],[128.6776,34.7441],[128.6837,34.7377],[128.6759,34.7362],[128.6763,34.7279],[128.6714,34.7304],[128.6709,34.7385],[128.6665,34.7349],[128.6538,34.7392],[128.6517,34.7337],[128.6389,34.735],[128.6286,34.7297],[128.6297,34.7347],[128.6274,34.7362],[128.6216,34.732],[128.6211,34.7297],[128.628,34.7294],[128.6315,34.7203],[128.6417,34.7153],[128.6422,34.7123],[128.6376,34.709],[128.6255,34.7129],[128.6103,34.701],[128.5907,34.7084],[128.5766,34.7018],[128.5754,34.7063],[128.5802,34.7161],[128.5874,34.7176],[128.5831,34.7234],[128.6033,34.7267],[128.6068,34.7315],[128.6055,34.7352],[128.586,34.7367],[128.5767,34.741],[128.5774,34.7536],[128.5817,34.7565],[128.5789,34.7621],[128.5837,34.7652],[128.5872,34.7619],[128.5907,34.7648],[128.6006,34.7646],[128.5907,34.7705],[128.5969,34.7774],[128.5818,34.775],[128.5757,34.7782],[128.5736,34.7744],[128.5674,34.7729],[128.564,34.7656],[128.5545,34.7663],[128.5518,34.7754],[128.5552,34.779],[128.5607,34.7786],[128.5685,34.7858],[128.5569,34.7892],[128.5553,34.7842],[128.5431,34.7748],[128.5398,34.7774],[128.5421,34.7849],[128.538,34.7882],[128.548,34.7892],[128.5508,34.7943],[128.5625,34.7912],[128.5835,34.7975],[128.5835,34.8172],[128.595,34.8284],[128.5862,34.8319],[128.5845,34.8388],[128.5758,34.8434],[128.5816,34.8444],[128.5872,34.8411],[128.5885,34.8469],[128.5732,34.8541],[128.5633,34.8436],[128.5634,34.8326],[128.5405,34.8357],[128.5365,34.829],[128.5338,34.8335],[128.5243,34.8323],[128.5279,34.8295],[128.5212,34.8268],[128.5279,34.8249],[128.5285,34.8212],[128.5196,34.8224],[128.524,34.8165],[128.5166,34.808],[128.5105,34.8088],[128.5091,34.8177],[128.5005,34.8254],[128.5029,34.8282],[128.5013,34.8332],[128.5078,34.8377],[128.4966,34.8327],[128.4818,34.8403],[128.4782,34.8489],[128.4813,34.8553],[128.4757,34.8556],[128.4756,34.8684],[128.4716,34.8727],[128.4757,34.8831],[128.4838,34.8882],[128.4916,34.9007],[128.4982,34.8986],[128.501,34.9021],[128.4976,34.9029],[128.4968,34.9074],[128.5063,34.904],[128.4995,34.911],[128.5073,34.9079],[128.514,34.9092],[128.515,34.9152],[128.5272,34.9239],[128.541,34.9175],[128.5479,34.9085],[128.5679,34.8995],[128.5759,34.9015],[128.5706,34.9087],[128.5856,34.9142],[128.5928,34.9037],[128.5983,34.9011],[128.6071,34.9064],[128.6067,34.9003],[128.6121,34.9014],[128.6182,34.8913],[128.6239,34.8921],[128.6259,34.8981],[128.6164,34.9087],[128.6154,34.9165],[128.6124,34.9131],[128.6077,34.9151],[128.6111,34.9232],[128.6035,34.9247],[128.5971,34.9363],[128.5872,34.9412],[128.5825,34.9484],[128.5869,34.9474],[128.5882,34.9532],[128.5938,34.9496],[128.5965,34.9516],[128.5993,34.9561],[128.5973,34.9656],[128.6061,34.9704],[128.6118,34.9651],[128.6062,34.9584],[128.6163,34.9644],[128.6317,34.9627],[128.6314,34.9677],[128.6439,34.9588],[128.6467,34.9614],[128.6504,34.9592],[128.6459,34.9675],[128.6519,34.9769],[128.6501,34.9792],[128.6305,34.9776],[128.6288,34.9755],[128.6223,34.9829],[128.6178,34.9746],[128.6126,34.9724],[128.6086,34.9747],[128.6124,34.9804],[128.6109,34.9844],[128.6156,34.9875],[128.6179,34.9849],[128.6212,34.9863],[128.6258,34.9928],[128.6152,34.9948],[128.6165,34.9992],[128.6336,34.9996],[128.6308,35.0089],[128.6365,35.0154],[128.6405,35.0119],[128.6441,35.0131],[128.6486,35.023],[128.6556,35.0112],[128.6529,35.0093],[128.6538,35.0048],[128.6467,35.0002],[128.6474,34.997],[128.6529,34.9965],[128.6516,34.9934],[128.6459,34.9938],[128.6474,34.9808],[128.6578,34.9803],[128.6588,34.9823],[128.6527,34.9841],[128.6554,34.9911],[128.6657,34.9898],[128.6588,34.9941],[128.6586,34.998],[128.6636,34.998],[128.6609,35.0013],[128.6657,35.0004],[128.6659,34.9946],[128.6713,34.9987],[128.6753,34.989],[128.679,34.9874],[128.6815,34.9914],[128.6731,35.0004],[128.6822,35.0017],[128.6814,35.0066],[128.6797,35.0084],[128.6762,35.0037],[128.667,35.008],[128.6711,35.0129],[128.6689,35.0265],[128.675,35.0209],[128.6752,35.0324],[128.6843,35.0348],[128.6762,35.0383],[128.6746,35.0406],[128.6769,35.0411],[128.6869,35.039],[128.6926,35.031],[128.6992,35.0318],[128.6995,35.0373],[128.7059,35.032],[128.7126,35.0324],[128.7218,35.0238],[128.7177,35.0091],[128.7129,35.0049],[128.7091,35.0087],[128.7025,35.006],[128.7016,35.002],[128.7069,35.0011],[128.7076,34.9973],[128.6937,34.9967],[128.6947,34.9928],[128.7015,34.9908],[128.6956,34.9807],[128.6972,34.9732],[128.7037,34.9723],[128.7068,34.9668],[128.7166,34.9648],[128.719,34.9618],[128.7159,34.9575],[128.7274,34.947],[128.7263,34.937],[128.7213,34.9357],[128.722,34.9382],[128.7202,34.9409],[128.7191,34.9361],[128.7158,34.9364],[128.7204,34.9336],[128.7174,34.9248],[128.7241,34.9178],[128.7239,34.9136],[128.7207,34.9094],[128.7111,34.9114],[128.7176,34.9005],[128.7075,34.899],[128.704,34.8912],[128.6968,34.8912],[128.6961,34.8814],[128.7111,34.8786],[128.7146,34.875],[128.718,34.8775],[128.7178,34.8821],[128.7234,34.8822],[128.7242,34.8872],[128.7317,34.8918],[128.735,34.8911],[128.7358,34.8856],[128.7398,34.8851],[128.7508,34.8955],[128.7527,34.8943],[128.7437,34.8843],[128.745,34.8793],[128.7391,34.8783],[128.7442,34.8683],[128.7336,34.8619],[128.7286,34.8625],[128.7292,34.867],[128.7239,34.8648],[128.7297,34.8587],[128.7301,34.8531],[128.7347,34.8519],[128.7351,34.8427],[128.7256,34.8409],[128.7172,34.8494],[128.7014,34.8393],[128.7041,34.832],[128.7103,34.8289],[128.719,34.838],[128.7249,34.8336],[128.726,34.8264],[128.7195,34.8248],[128.7211,34.8157],[128.7278,34.8106],[128.7331,34.8],[128.7375,34.799],[128.7408,34.7866],[128.7362,34.7855],[128.7279,34.7924],[128.7093,34.7945],[128.7092,34.7981],[128.7143,34.802],[128.708,34.8125],[128.6965,34.8069],[128.6991,34.7973],[128.6913,34.7965],[128.6877,34.7996],[128.6915,34.8075],[128.6735,34.8133],[128.6674,34.8107],[128.67,34.8058],[128.6667,34.8012],[128.6695,34.7984],[128.667,34.793],[128.6744,34.7858],[128.6701,34.78]]],[[[128.5263,34.8115],[128.5341,34.8225],[128.5418,34.8253],[128.547,34.8235],[128.5469,34.8165],[128.5408,34.8069],[128.53,34.8019],[128.5263,34.8115]]],[[[128.4706,34.8296],[128.4796,34.825],[128.4764,34.8206],[128.4628,34.8272],[128.4654,34.8351],[128.4729,34.8332],[128.4706,34.8296]]],[[[128.493,34.8284],[128.4952,34.8322],[128.4972,34.8292],[128.493,34.8284]]],[[[128.4555,34.8364],[128.4551,34.837],[128.4618,34.8394],[128.4555,34.8364]]],[[[128.4815,34.8952],[128.4805,34.8964],[128.4843,34.8973],[128.485,34.8944],[128.4815,34.8952]]],[[[128.5636,34.9119],[128.5634,34.9152],[128.5663,34.9127],[128.5636,34.9119]]],[[[128.5329,34.9372],[128.5267,34.9395],[128.526,34.9348],[128.5291,34.9352],[128.5313,34.9307],[128.5248,34.9274],[128.5181,34.93],[128.5191,34.9335],[128.5122,34.9399],[128.5113,34.9438],[128.5173,34.9465],[128.5148,34.9499],[128.5177,34.954],[128.5114,34.9641],[128.5185,34.9761],[128.5326,34.973],[128.5371,34.9689],[128.5324,34.9602],[128.5224,34.956],[128.5266,34.9471],[128.5349,34.9418],[128.5329,34.9372]]],[[[128.6198,34.6817],[128.614,34.6837],[128.6239,34.6862],[128.6249,34.6842],[128.6198,34.6817]]],[[[128.6152,34.688],[128.6199,34.6888],[128.6197,34.6882],[128.6152,34.688]]],[[[128.609,34.6988],[128.609,34.6994],[128.6129,34.6988],[128.609,34.6988]]],[[[128.6439,34.7102],[128.6433,34.7117],[128.6478,34.711],[128.6439,34.7102]]],[[[128.682,34.7344],[128.6855,34.7365],[128.6859,34.7314],[128.6838,34.7291],[128.682,34.7344]]],[[[128.6806,34.8073],[128.6834,34.8054],[128.6832,34.8051],[128.6805,34.8044],[128.6806,34.8073]]],[[[128.6296,34.9729],[128.6361,34.9771],[128.6335,34.9716],[128.6296,34.9729]]],[[[128.6294,35.0055],[128.6145,35.0104],[128.6135,35.0141],[128.6187,35.0163],[128.6294,35.0055]]],[[[128.6378,35.0194],[128.6415,35.0214],[128.6422,35.0166],[128.6402,35.0152],[128.6378,35.0194]]],[[[128.7101,34.7728],[128.7181,34.7692],[128.7164,34.7674],[128.7109,34.7675],[128.7101,34.7728]]],[[[128.7164,34.7807],[128.7124,34.7812],[128.7108,34.7854],[128.7144,34.7902],[128.7182,34.7885],[128.7164,34.7807]]],[[[128.7516,34.8194],[128.7535,34.8171],[128.7458,34.8143],[128.7494,34.824],[128.755,34.8267],[128.7516,34.8194]]],[[[128.7325,34.9703],[128.7365,34.9676],[128.7296,34.9646],[128.7246,34.9682],[128.7256,34.9715],[128.7325,34.9703]]],[[[128.7256,35.0271],[128.7287,35.0258],[128.7278,35.0246],[128.725,35.0241],[128.7256,35.0271]]],[[[128.7159,35.0403],[128.7188,35.0398],[128.7188,35.0388],[128.7159,35.0403]]]]}},{"type":"Feature","properties":{"name":"양산"},"geometry":{"type":"Polygon","coordinates":[[[129.0014,35.287],[128.9831,35.2964],[128.9741,35.3103],[128.9675,35.3297],[128.9433,35.3385],[128.9168,35.3621],[128.8837,35.3666],[128.8767,35.3715],[128.8724,35.3805],[128.8806,35.3865],[128.8786,35.3971],[128.8907,35.4043],[128.8913,35.4146],[128.9035,35.4202],[128.9136,35.4157],[128.9236,35.4214],[128.922,35.4258],[128.9071,35.436],[128.91,35.4449],[128.9189,35.4519],[128.9421,35.4567],[128.9499,35.4546],[128.9671,35.4621],[128.9682,35.4726],[128.9625,35.4852],[128.9671,35.4907],[128.9531,35.5003],[128.9562,35.5061],[128.9613,35.5101],[128.9776,35.508],[128.9896,35.5172],[128.9887,35.5223],[128.9945,35.5291],[129.0096,35.5281],[129.0088,35.524],[129.0127,35.5232],[129.0558,35.5322],[129.0521,35.5158],[129.0908,35.4983],[129.1053,35.4965],[129.1096,35.4799],[129.1172,35.4749],[129.1288,35.4593],[129.1358,35.4565],[129.143,35.446],[129.1658,35.4321],[129.1789,35.4327],[129.1965,35.4395],[129.2024,35.432],[129.2021,35.4217],[129.2112,35.4193],[129.2201,35.4084],[129.203,35.3878],[129.1946,35.3837],[129.1995,35.3756],[129.1937,35.3609],[129.1783,35.3514],[129.1498,35.3637],[129.1314,35.3655],[129.1297,35.3592],[129.1347,35.3514],[129.1275,35.3456],[129.1261,35.3322],[129.1134,35.3194],[129.1097,35.3054],[129.0891,35.3031],[129.0732,35.2898],[129.0602,35.2955],[129.0519,35.2879],[129.0509,35.2802],[129.0441,35.2802],[129.0393,35.2758],[129.0301,35.2784],[129.0126,35.2732],[129.0014,35.287]]]}},{"type":"Feature","properties":{"name":"창원서부"},"geometry":{"type":"Polygon","coordinates":[[[128.6731,35.2316],[128.6709,35.2291],[128.6593,35.2292],[128.6513,35.2195],[128.6342,35.2187],[128.6257,35.2145],[128.6113,35.2222],[128.6155,35.2353],[128.6022,35.2455],[128.6001,35.2554],[128.588,35.2625],[128.5899,35.2762],[128.5831,35.2786],[128.581,35.2874],[128.5735,35.2958],[128.5723,35.301],[128.5825,35.3086],[128.5633,35.3258],[128.5701,35.3359],[128.5645,35.3411],[128.5638,35.35],[128.5594,35.3528],[128.5625,35.3571],[128.5708,35.3582],[128.5769,35.3661],[128.5769,35.3792],[128.5854,35.3826],[128.5977,35.3941],[128.602,35.3937],[128.6178,35.3806],[128.6446,35.3722],[128.6544,35.3722],[128.6727,35.3801],[128.6901,35.379],[128.7121,35.367],[128.735,35.3485],[128.7623,35.3474],[128.7547,35.3353],[128.752,35.3346],[128.7503,35.3398],[128.7501,35.3322],[128.7419,35.3313],[128.7427,35.3215],[128.7393,35.3172],[128.733,35.3156],[128.7178,35.3255],[128.7116,35.3153],[128.7168,35.3099],[128.697,35.3103],[128.6945,35.3071],[128.7058,35.2867],[128.7049,35.2822],[128.7194,35.2436],[128.7247,35.2407],[128.7233,35.2331],[128.6939,35.2326],[128.6821,35.2417],[128.6796,35.2391],[128.6715,35.2412],[128.6728,35.2446],[128.6694,35.2457],[128.6524,35.2415],[128.6731,35.2316]]]}},{"type":"Feature","properties":{"name":"창원중부"},"geometry":{"type":"Polygon","coordinates":[[[128.594,35.1718],[128.5911,35.1782],[128.5925,35.1875],[128.5892,35.1997],[128.6086,35.2123],[128.62,35.2121],[128.6341,35.2189],[128.6513,35.2197],[128.6592,35.2294],[128.6708,35.2293],[128.6728,35.2317],[128.6521,35.2415],[128.6651,35.2458],[128.673,35.2448],[128.6715,35.2415],[128.6796,35.2394],[128.6822,35.2419],[128.6939,35.2329],[128.7236,35.2336],[128.7206,35.226],[128.7255,35.2107],[128.7321,35.2054],[128.7456,35.2057],[128.7524,35.1977],[128.7446,35.1845],[128.7384,35.1566],[128.7121,35.1668],[128.6898,35.1697],[128.6579,35.1802],[128.6475,35.1754],[128.638,35.1767],[128.6116,35.1481],[128.6084,35.158],[128.6108,35.1632],[128.6048,35.1604],[128.5988,35.1649],[128.6007,35.1676],[128.594,35.1718]]]}},{"type":"Feature","properties":{"name":"마산중부"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.5607,35.0638],[128.5686,35.0539],[128.5581,35.0526],[128.5418,35.0691],[128.5525,35.0703],[128.5639,35.0639],[128.5607,35.0638]]],[[[128.4937,35.0716],[128.4963,35.0732],[128.4976,35.0703],[128.4937,35.0716]]],[[[128.548,35.0752],[128.5506,35.0749],[128.5506,35.0744],[128.548,35.0752]]],[[[128.4878,35.0779],[128.4884,35.0841],[128.4951,35.08],[128.4878,35.0779]]],[[[128.5427,35.0859],[128.5469,35.0862],[128.5486,35.0806],[128.5437,35.0781],[128.5427,35.0859]]],[[[128.4926,35.0883],[128.4882,35.0925],[128.4933,35.0941],[128.4926,35.0883]]],[[[128.522,35.0958],[128.5166,35.0885],[128.5144,35.0961],[128.522,35.0958]]],[[[128.5105,35.0954],[128.5138,35.0965],[128.5142,35.0957],[128.5105,35.0954]]],[[[128.3997,35.0834],[128.3929,35.0872],[128.3899,35.0987],[128.374,35.1092],[128.3575,35.1088],[128.35,35.1119],[128.3537,35.1184],[128.3479,35.1268],[128.3487,35.131],[128.3578,35.1351],[128.3569,35.1386],[128.362,35.1419],[128.3585,35.1469],[128.3621,35.1522],[128.3612,35.1623],[128.3675,35.1942],[128.3756,35.194],[128.3765,35.1984],[128.3893,35.207],[128.4008,35.2049],[128.408,35.1924],[128.4038,35.186],[128.4064,35.1794],[128.41,35.1793],[128.4165,35.1706],[128.4343,35.1642],[128.4438,35.1701],[128.4462,35.1803],[128.4652,35.1889],[128.4764,35.1888],[128.4878,35.1804],[128.5203,35.1779],[128.529,35.1864],[128.5401,35.1896],[128.539,35.2052],[128.5354,35.2099],[128.5402,35.2135],[128.5607,35.2171],[128.5767,35.215],[128.5792,35.2203],[128.5848,35.2226],[128.5901,35.2148],[128.5649,35.1845],[128.5705,35.1751],[128.5795,35.1728],[128.5822,35.1647],[128.5917,35.158],[128.5918,35.1497],[128.5856,35.1465],[128.5911,35.1468],[128.5977,35.1422],[128.5874,35.1302],[128.5802,35.1379],[128.5748,35.136],[128.5748,35.1334],[128.5876,35.1296],[128.5926,35.1343],[128.601,35.1334],[128.6009,35.1242],[128.5919,35.1209],[128.6007,35.1198],[128.6032,35.1042],[128.6181,35.0953],[128.6186,35.0923],[128.6144,35.0914],[128.6232,35.0906],[128.6255,35.0876],[128.6231,35.0817],[128.6084,35.0791],[128.6068,35.0756],[128.6128,35.0758],[128.6138,35.0721],[128.6104,35.0704],[128.626,35.0756],[128.6368,35.0723],[128.6372,35.0693],[128.6042,35.055],[128.5744,35.0517],[128.5717,35.0548],[128.5776,35.0612],[128.5933,35.0688],[128.5892,35.0719],[128.5874,35.0718],[128.5889,35.0696],[128.5809,35.0636],[128.5708,35.0649],[128.5714,35.0675],[128.5621,35.0669],[128.5601,35.0694],[128.5641,35.0728],[128.5605,35.0758],[128.5615,35.0834],[128.5808,35.0892],[128.55,35.0954],[128.5491,35.0919],[128.545,35.0924],[128.5448,35.1],[128.5409,35.1016],[128.5473,35.1071],[128.5438,35.1096],[128.5398,35.1059],[128.5358,35.1075],[128.5392,35.1172],[128.537,35.1186],[128.5312,35.1061],[128.5218,35.1043],[128.5187,35.0968],[128.5042,35.0975],[128.4897,35.1067],[128.4836,35.0998],[128.4808,35.0984],[128.4807,35.1012],[128.4711,35.097],[128.4613,35.1037],[128.4512,35.1055],[128.4527,35.103],[128.4487,35.0961],[128.466,35.0857],[128.4793,35.082],[128.4798,35.0788],[128.4743,35.0755],[128.4693,35.0817],[128.4616,35.0714],[128.4532,35.0738],[128.4399,35.0716],[128.4391,35.0665],[128.4274,35.0548],[128.4223,35.0563],[128.4273,35.0709],[128.4249,35.0758],[128.427,35.0864],[128.412,35.0926],[128.3999,35.0903],[128.3997,35.0834]],[[128.5737,35.0659],[128.5736,35.0664],[128.5721,35.0675],[128.5737,35.0659]]],[[[128.5699,35.057],[128.5695,35.0622],[128.5746,35.0636],[128.5758,35.0608],[128.5699,35.057]]],[[[128.6323,35.0638],[128.6374,35.0661],[128.6383,35.0625],[128.6334,35.0598],[128.6323,35.0638]]],[[[128.5636,35.0726],[128.5526,35.0727],[128.5546,35.0739],[128.5636,35.0726]]],[[[128.5787,35.1783],[128.5783,35.1789],[128.5835,35.1801],[128.584,35.1768],[128.5787,35.1783]]]]}},{"type":"Feature","properties":{"name":"마산동부"},"geometry":{"type":"Polygon","coordinates":[[[128.5768,35.2148],[128.5608,35.2169],[128.5485,35.2132],[128.5435,35.2149],[128.5368,35.2109],[128.5403,35.1895],[128.5291,35.1863],[128.5203,35.1777],[128.4877,35.1802],[128.4789,35.1877],[128.4903,35.2045],[128.4842,35.2116],[128.4789,35.2124],[128.4741,35.2223],[128.4757,35.2478],[128.491,35.2657],[128.4907,35.2737],[128.4973,35.2757],[128.5072,35.2734],[128.5111,35.2691],[128.5248,35.2703],[128.5327,35.2666],[128.5383,35.2728],[128.5451,35.2708],[128.557,35.2774],[128.5782,35.2692],[128.5913,35.2717],[128.5882,35.2626],[128.6002,35.2556],[128.6023,35.2456],[128.6157,35.2354],[128.6114,35.2224],[128.6257,35.2146],[128.5865,35.2095],[128.5895,35.2188],[128.5848,35.2224],[128.5773,35.2182],[128.5768,35.2148]]]}},{"type":"Feature","properties":{"name":"진해"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.6694,35.056],[128.6656,35.0602],[128.6701,35.0604],[128.6719,35.0563],[128.6694,35.056]]],[[[128.6973,35.0771],[128.6928,35.077],[128.6955,35.0794],[128.6973,35.0771]]],[[[128.6618,35.0906],[128.6614,35.0919],[128.6661,35.0914],[128.6618,35.0906]]],[[[128.6699,35.0984],[128.6727,35.0982],[128.6721,35.0974],[128.6699,35.0984]]],[[[128.662,35.1053],[128.6592,35.1026],[128.661,35.094],[128.6475,35.0998],[128.6479,35.1054],[128.662,35.1053]]],[[[128.6524,35.1178],[128.6505,35.1162],[128.649,35.1181],[128.6524,35.1178]]],[[[128.6709,35.1423],[128.678,35.1251],[128.6671,35.1184],[128.6616,35.1216],[128.6629,35.1304],[128.6589,35.1362],[128.6488,35.1353],[128.6436,35.1406],[128.6426,35.1473],[128.647,35.1466],[128.647,35.1503],[128.6349,35.1493],[128.6372,35.1456],[128.6255,35.1473],[128.6219,35.1364],[128.6064,35.1385],[128.6137,35.145],[128.6115,35.1483],[128.62,35.1588],[128.638,35.1769],[128.6474,35.1756],[128.6631,35.1801],[128.7384,35.1568],[128.7411,35.1671],[128.7628,35.1685],[128.7768,35.1594],[128.7937,35.1571],[128.8024,35.1432],[128.8155,35.1327],[128.8273,35.1283],[128.8332,35.1296],[128.8432,35.1091],[128.8356,35.1013],[128.824,35.1017],[128.823,35.097],[128.8331,35.0887],[128.8325,35.0862],[128.8284,35.0894],[128.8186,35.0829],[128.8016,35.0829],[128.7916,35.0787],[128.7848,35.0797],[128.7818,35.0862],[128.7893,35.0943],[128.7982,35.0932],[128.8024,35.0986],[128.7879,35.0982],[128.7913,35.1017],[128.7881,35.1068],[128.7891,35.1132],[128.7826,35.1124],[128.78,35.103],[128.7731,35.0988],[128.7631,35.105],[128.7658,35.0981],[128.7845,35.0967],[128.7801,35.0817],[128.7651,35.0827],[128.7686,35.0759],[128.7664,35.0674],[128.7515,35.082],[128.7416,35.0779],[128.7436,35.0842],[128.7399,35.0818],[128.7352,35.0887],[128.7435,35.0997],[128.7388,35.0993],[128.7356,35.0934],[128.7286,35.0899],[128.7304,35.0939],[128.7244,35.0974],[128.7142,35.0951],[128.7135,35.1066],[128.7104,35.1033],[128.701,35.1039],[128.703,35.1],[128.6957,35.0969],[128.6888,35.1011],[128.6885,35.1074],[128.6856,35.1071],[128.6953,35.1099],[128.7004,35.1159],[128.6996,35.1255],[128.6937,35.1331],[128.6971,35.1345],[128.6962,35.1383],[128.6919,35.1414],[128.6887,35.14],[128.6887,35.1472],[128.6709,35.1423]]],[[[128.761,35.0612],[128.7619,35.0652],[128.7673,35.0669],[128.7687,35.0637],[128.7637,35.0597],[128.761,35.0612]]],[[[128.7145,35.0802],[128.7077,35.0818],[128.7094,35.083],[128.7145,35.0802]]],[[[128.7182,35.085],[128.7226,35.0893],[128.7235,35.0848],[128.7182,35.085]]],[[[128.7192,35.0932],[128.7228,35.0915],[128.7223,35.0907],[128.7191,35.0894],[128.7192,35.0932]]]]}},{"type":"Feature","properties":{"name":"의령"},"geometry":{"type":"Polygon","coordinates":[[[128.3131,35.3195],[128.2978,35.3147],[128.2918,35.3095],[128.2894,35.2999],[128.3022,35.2823],[128.2817,35.2746],[128.273,35.2561],[128.26,35.2572],[128.2368,35.2536],[128.2292,35.2558],[128.2195,35.2645],[128.2148,35.2626],[128.2116,35.2648],[128.2056,35.2628],[128.1994,35.2534],[128.1938,35.2564],[128.195,35.266],[128.1802,35.2792],[128.1798,35.2857],[128.1744,35.2921],[128.1772,35.2993],[128.1727,35.3081],[128.1783,35.3224],[128.1641,35.3361],[128.1637,35.3421],[128.1566,35.3497],[128.1453,35.3479],[128.1301,35.3363],[128.1157,35.3301],[128.1135,35.3353],[128.0942,35.3447],[128.0938,35.349],[128.0993,35.3539],[128.0946,35.3578],[128.1023,35.366],[128.088,35.366],[128.0802,35.3701],[128.0953,35.3682],[128.1122,35.3824],[128.1275,35.3725],[128.1297,35.3733],[128.1257,35.385],[128.1288,35.3878],[128.1477,35.3859],[128.1667,35.3944],[128.1894,35.3988],[128.1915,35.409],[128.1856,35.4192],[128.2001,35.4321],[128.207,35.4482],[128.208,35.4599],[128.2166,35.4615],[128.2005,35.4752],[128.2094,35.483],[128.2398,35.494],[128.255,35.4938],[128.2618,35.4972],[128.2609,35.5018],[128.2663,35.5096],[128.2887,35.512],[128.2928,35.5174],[128.3041,35.5136],[128.3078,35.5171],[128.3134,35.5165],[128.3228,35.5082],[128.339,35.5096],[128.3488,35.4993],[128.3526,35.4985],[128.3534,35.5016],[128.3592,35.5032],[128.3667,35.5003],[128.3732,35.5037],[128.3692,35.514],[128.3723,35.5191],[128.4175,35.4966],[128.426,35.4884],[128.4224,35.4772],[128.4126,35.4693],[128.3773,35.4571],[128.3745,35.4458],[128.3879,35.4261],[128.4249,35.4154],[128.4366,35.3924],[128.4296,35.3897],[128.4202,35.3785],[128.4274,35.3642],[128.4165,35.3626],[128.4139,35.3583],[128.4021,35.3607],[128.3835,35.3572],[128.3823,35.351],[128.3949,35.34],[128.394,35.3345],[128.3779,35.3331],[128.3558,35.3385],[128.339,35.3592],[128.3163,35.3618],[128.3111,35.3473],[128.3177,35.3256],[128.3131,35.3195]]]}},{"type":"Feature","properties":{"name":"함안"},"geometry":{"type":"Polygon","coordinates":[[[128.4792,35.2125],[128.4902,35.2068],[128.4901,35.202],[128.4808,35.1893],[128.4649,35.1887],[128.4464,35.1802],[128.4439,35.1699],[128.4315,35.1638],[128.4164,35.1704],[128.4099,35.1792],[128.4062,35.1793],[128.4036,35.186],[128.4078,35.1924],[128.4008,35.2048],[128.3893,35.2067],[128.3767,35.1982],[128.3757,35.1938],[128.3675,35.194],[128.3527,35.2093],[128.3297,35.2066],[128.3182,35.2216],[128.3073,35.2216],[128.3077,35.2296],[128.3035,35.2374],[128.2941,35.2412],[128.2984,35.25],[128.2934,35.2534],[128.2861,35.2516],[128.2741,35.2574],[128.2816,35.2748],[128.302,35.2824],[128.2889,35.3031],[128.295,35.3133],[128.3167,35.323],[128.3109,35.3473],[128.3149,35.3611],[128.3258,35.3629],[128.3385,35.3597],[128.3544,35.3394],[128.3797,35.3333],[128.396,35.3361],[128.3821,35.3509],[128.3851,35.359],[128.4037,35.3609],[128.4138,35.3585],[128.4164,35.3628],[128.4277,35.3647],[128.42,35.3785],[128.434,35.3923],[128.4521,35.3833],[128.4763,35.3808],[128.5018,35.398],[128.5084,35.3993],[128.5359,35.3896],[128.5517,35.3795],[128.577,35.3792],[128.577,35.366],[128.571,35.3581],[128.5626,35.3569],[128.5596,35.3528],[128.564,35.3501],[128.5647,35.3412],[128.5703,35.336],[128.5635,35.3259],[128.5828,35.3087],[128.5726,35.3011],[128.5736,35.2959],[128.5812,35.2876],[128.5833,35.2787],[128.5899,35.2766],[128.5913,35.2715],[128.5782,35.269],[128.557,35.2772],[128.5452,35.2706],[128.5384,35.2726],[128.5327,35.2664],[128.5248,35.2701],[128.511,35.2689],[128.5071,35.2733],[128.4974,35.2755],[128.4909,35.2736],[128.4911,35.2656],[128.4759,35.2478],[128.4743,35.2223],[128.4792,35.2125]]]}},{"type":"Feature","properties":{"name":"창녕"},"geometry":{"type":"Polygon","coordinates":[[[128.4775,35.3808],[128.464,35.3806],[128.4462,35.3851],[128.4367,35.392],[128.4237,35.4161],[128.3919,35.4235],[128.3766,35.4396],[128.3743,35.4473],[128.3771,35.4573],[128.4125,35.4695],[128.422,35.4771],[128.4263,35.4865],[128.4179,35.4962],[128.3693,35.5208],[128.3508,35.5374],[128.3491,35.5502],[128.3599,35.5677],[128.3616,35.5773],[128.3518,35.6068],[128.3612,35.612],[128.3818,35.6069],[128.3994,35.616],[128.411,35.6154],[128.4163,35.6218],[128.4226,35.6202],[128.4319,35.6237],[128.4465,35.6385],[128.4547,35.6373],[128.4611,35.6407],[128.4698,35.6364],[128.4789,35.6404],[128.4848,35.6355],[128.5053,35.6392],[128.5106,35.6457],[128.5067,35.6501],[128.5074,35.6733],[128.5264,35.6825],[128.5308,35.663],[128.5368,35.6613],[128.5384,35.6551],[128.5348,35.6438],[128.5383,35.632],[128.5366,35.6237],[128.5563,35.6168],[128.5597,35.6033],[128.5675,35.6013],[128.5817,35.588],[128.5935,35.5843],[128.5854,35.5798],[128.5841,35.567],[128.5897,35.5611],[128.5856,35.5551],[128.5876,35.5477],[128.5938,35.5405],[128.5911,35.5366],[128.5849,35.5389],[128.5773,35.5371],[128.5819,35.5351],[128.5825,35.5243],[128.5919,35.5149],[128.5859,35.505],[128.5776,35.5056],[128.5712,35.4923],[128.5738,35.4724],[128.5794,35.4662],[128.5773,35.46],[128.5832,35.4539],[128.6026,35.4514],[128.615,35.446],[128.6234,35.4517],[128.6313,35.449],[128.6357,35.4354],[128.6447,35.4328],[128.6512,35.4255],[128.646,35.4131],[128.6472,35.3965],[128.6445,35.3882],[128.6387,35.3847],[128.6499,35.3852],[128.6518,35.3819],[128.6476,35.3796],[128.6563,35.3726],[128.6442,35.3721],[128.6178,35.3804],[128.6003,35.3941],[128.5835,35.3812],[128.5654,35.3785],[128.5495,35.38],[128.5358,35.3895],[128.5089,35.399],[128.4968,35.3945],[128.4775,35.3808]]]}},{"type":"Feature","properties":{"name":"고성"},"geometry":{"type":"MultiPolygon","coordinates":[[[[128.1759,34.8864],[128.1779,34.8922],[128.1824,34.8895],[128.1809,34.884],[128.1759,34.8864]]],[[[128.253,34.8914],[128.2512,34.8911],[128.2499,34.8963],[128.2546,34.8957],[128.253,34.8914]]],[[[128.2062,34.908],[128.2071,34.9095],[128.2085,34.9085],[128.2062,34.908]]],[[[128.2079,34.9223],[128.2079,34.9187],[128.2057,34.9205],[128.2079,34.9223]]],[[[128.2174,34.927],[128.2248,34.9343],[128.2279,34.9302],[128.2233,34.9227],[128.2174,34.927]]],[[[128.2606,34.931],[128.2618,34.9342],[128.2639,34.9316],[128.2622,34.928],[128.2606,34.931]]],[[[128.2493,34.9351],[128.251,34.937],[128.2527,34.9351],[128.2493,34.9351]]],[[[128.204,34.9317],[128.1994,34.9329],[128.2045,34.9249],[128.197,34.9125],[128.2036,34.8993],[128.201,34.8935],[128.1874,34.8933],[128.1889,34.904],[128.1868,34.9053],[128.1844,34.8947],[128.1747,34.9056],[128.1726,34.9033],[128.175,34.8959],[128.1699,34.8962],[128.1687,34.9016],[128.1619,34.8991],[128.1563,34.9083],[128.1522,34.9035],[128.1468,34.9044],[128.1507,34.8986],[128.1461,34.8984],[128.1418,34.9024],[128.1408,34.8928],[128.1327,34.8876],[128.1218,34.9043],[128.1085,34.9069],[128.1023,34.9141],[128.1033,34.9193],[128.112,34.9231],[128.1194,34.9212],[128.1142,34.9338],[128.1225,34.9388],[128.1231,34.9491],[128.134,34.9631],[128.1334,34.9792],[128.1482,34.9914],[128.1663,34.9834],[128.1701,34.9846],[128.1577,35.0069],[128.1625,35.0274],[128.1725,35.0312],[128.1812,35.04],[128.1828,35.0483],[128.1945,35.0636],[128.2112,35.0739],[128.1905,35.0766],[128.1873,35.0885],[128.1894,35.0958],[128.1916,35.0982],[128.1971,35.0961],[128.2008,35.1002],[128.1982,35.1036],[128.2001,35.1078],[128.2109,35.1152],[128.2273,35.1141],[128.2286,35.1171],[128.2414,35.121],[128.2411,35.1266],[128.2473,35.1286],[128.2639,35.1272],[128.2745,35.1322],[128.289,35.1315],[128.2999,35.1256],[128.3092,35.1256],[128.3159,35.1296],[128.3223,35.1297],[128.3281,35.1244],[128.3382,35.128],[128.348,35.1269],[128.3539,35.1185],[128.3503,35.1119],[128.3575,35.109],[128.373,35.1099],[128.3864,35.1027],[128.3925,35.0881],[128.3996,35.0837],[128.3998,35.0905],[128.4113,35.0928],[128.4272,35.0865],[128.4251,35.0758],[128.4275,35.0709],[128.4225,35.0562],[128.4152,35.0552],[128.4173,35.0598],[128.4117,35.0617],[128.401,35.0545],[128.384,35.0505],[128.3831,35.0458],[128.3735,35.0496],[128.3729,35.042],[128.3803,35.0397],[128.3824,35.0353],[128.3741,35.0296],[128.3695,35.0311],[128.3712,35.0258],[128.3754,35.0245],[128.3741,35.0217],[128.3692,35.0233],[128.3583,35.016],[128.3552,35.0097],[128.3592,35.0088],[128.3675,35.0163],[128.3885,35.0173],[128.3891,35.0351],[128.3992,35.0408],[128.4331,35.048],[128.4376,35.0461],[128.4384,35.05],[128.45,35.0519],[128.4419,35.0602],[128.4451,35.0682],[128.4523,35.0718],[128.4615,35.0649],[128.4681,35.0689],[128.4692,35.0762],[128.4776,35.0688],[128.4759,35.0661],[128.4821,35.0661],[128.4828,35.0632],[128.4755,35.0554],[128.4825,35.0529],[128.4794,35.0467],[128.4618,35.0496],[128.4597,35.0476],[128.4717,35.041],[128.4738,35.0357],[128.4748,35.042],[128.4864,35.0387],[128.4825,35.0284],[128.4982,35.0227],[128.5035,35.0175],[128.4922,35.005],[128.4844,35.0108],[128.4849,34.999],[128.4775,34.9978],[128.4806,34.9956],[128.4786,34.9925],[128.4656,34.9971],[128.469,34.9923],[128.4633,34.9873],[128.4589,34.9905],[128.4392,34.9936],[128.4226,34.9928],[128.4152,34.9962],[128.4079,34.9938],[128.4058,34.9865],[128.4083,34.9829],[128.4178,34.9869],[128.4344,34.9852],[128.4414,34.9828],[128.4436,34.9739],[128.4237,34.9753],[128.4158,34.9666],[128.4012,34.9708],[128.4004,34.964],[128.3891,34.9608],[128.3912,34.9517],[128.3828,34.9473],[128.3672,34.9455],[128.336,34.9354],[128.3417,34.9407],[128.3404,34.9483],[128.3339,34.9444],[128.3297,34.9478],[128.3314,34.9537],[128.3178,34.9613],[128.3209,34.944],[128.3146,34.9425],[128.3145,34.9378],[128.3082,34.9414],[128.3084,34.9369],[128.3001,34.9357],[128.3053,34.9188],[128.3006,34.9121],[128.296,34.9138],[128.2954,34.9107],[128.2887,34.9096],[128.282,34.9156],[128.2832,34.9043],[128.2741,34.903],[128.2728,34.8993],[128.2705,34.8998],[128.2706,34.9048],[128.2743,34.9064],[128.274,34.91],[128.2656,34.9119],[128.2675,34.9183],[128.2573,34.9293],[128.2581,34.9312],[128.2612,34.9276],[128.2641,34.9273],[128.2685,34.93],[128.2699,34.935],[128.267,34.9394],[128.264,34.9369],[128.2595,34.94],[128.2571,34.9358],[128.2495,34.9433],[128.2488,34.9372],[128.2452,34.9357],[128.2453,34.9438],[128.2391,34.9435],[128.2379,34.9399],[128.2271,34.9407],[128.2228,34.9462],[128.2191,34.9446],[128.218,34.939],[128.2112,34.9421],[128.2091,34.9358],[128.2008,34.9398],[128.1958,34.9361],[128.204,34.9317]]],[[[128.2368,34.9379],[128.2384,34.9397],[128.2393,34.938],[128.238,34.9355],[128.2368,34.9379]]],[[[128.2791,34.891],[128.2805,34.894],[128.2816,34.891],[128.2791,34.891]]],[[[128.2607,34.9172],[128.2612,34.9187],[128.2639,34.9171],[128.2607,34.9172]]],[[[128.31,34.9223],[128.308,34.9266],[128.3122,34.9225],[128.31,34.9223]]],[[[128.3244,34.9425],[128.3264,34.9443],[128.3271,34.9426],[128.3244,34.9425]]]]}},{"type":"Feature","properties":{"name":"남해"},"geometry":{"type":"MultiPolygon","coordinates":[[[[127.9952,34.7055],[127.9977,34.7059],[127.9988,34.7041],[127.9959,34.703],[127.9952,34.7055]]],[[[127.9334,34.7276],[127.9351,34.7308],[127.942,34.7309],[127.9416,34.723],[127.9334,34.7276]]],[[[128.0117,34.7164],[128.0079,34.7109],[128.0008,34.7162],[127.9921,34.7139],[127.9919,34.7192],[127.9889,34.7201],[127.985,34.7178],[127.9875,34.7135],[127.9846,34.709],[127.9769,34.7113],[127.9562,34.7094],[127.9526,34.7154],[127.9575,34.7188],[127.9493,34.7263],[127.9537,34.7308],[127.9473,34.7301],[127.9437,34.747],[127.9479,34.7658],[127.9539,34.7725],[127.9491,34.7772],[127.929,34.7758],[127.9183,34.7688],[127.9042,34.7656],[127.9129,34.7363],[127.9061,34.7271],[127.8916,34.7212],[127.8744,34.7267],[127.8568,34.7274],[127.8616,34.7319],[127.8581,34.7364],[127.8533,34.7349],[127.8508,34.7377],[127.8551,34.7412],[127.8528,34.7471],[127.8361,34.7502],[127.8352,34.7567],[127.8417,34.758],[127.8433,34.7631],[127.8405,34.7675],[127.8519,34.7693],[127.8445,34.7798],[127.8449,34.7872],[127.8353,34.7923],[127.8325,34.811],[127.8277,34.8109],[127.8277,34.8165],[127.8211,34.8213],[127.8126,34.8354],[127.8123,34.8478],[127.8064,34.8574],[127.8105,34.8653],[127.816,34.8667],[127.8187,34.8765],[127.8267,34.8742],[127.8295,34.8804],[127.8242,34.884],[127.833,34.8923],[127.8239,34.8941],[127.824,34.8966],[127.8309,34.8955],[127.8278,34.901],[127.8255,34.8992],[127.8255,34.9034],[127.842,34.8985],[127.8415,34.9069],[127.8473,34.9011],[127.862,34.9016],[127.8642,34.904],[127.851,34.9101],[127.8561,34.9141],[127.8498,34.9141],[127.8534,34.9219],[127.8588,34.9216],[127.8534,34.9269],[127.8589,34.9295],[127.857,34.9338],[127.8653,34.9322],[127.8644,34.9365],[127.8704,34.9424],[127.8909,34.9472],[127.9025,34.9416],[127.9075,34.9433],[127.9088,34.9388],[127.913,34.9419],[127.9161,34.939],[127.9198,34.9427],[127.9257,34.9406],[127.921,34.9336],[127.9246,34.9307],[127.9277,34.9328],[127.9308,34.9248],[127.9242,34.9265],[127.9302,34.9155],[127.9403,34.9109],[127.9303,34.9145],[127.9291,34.9065],[127.923,34.8994],[127.9261,34.8907],[127.9137,34.8886],[127.9108,34.8834],[127.9053,34.8818],[127.9027,34.8845],[127.9021,34.8783],[127.898,34.8748],[127.9028,34.8605],[127.9086,34.8522],[127.9145,34.85],[127.9175,34.8356],[127.9243,34.8308],[127.932,34.8336],[127.9405,34.828],[127.9446,34.8292],[127.9415,34.8157],[127.9451,34.8094],[127.9544,34.8053],[127.9657,34.8088],[127.9583,34.8137],[127.9708,34.8161],[127.9783,34.8206],[127.9743,34.8224],[127.9762,34.8256],[127.992,34.8335],[128.0193,34.8305],[128.0188,34.8334],[128.0301,34.8349],[128.0324,34.8305],[128.0668,34.8182],[128.0622,34.8062],[128.0652,34.8004],[128.0525,34.7997],[128.0518,34.7945],[128.0591,34.7943],[128.049,34.7809],[128.0504,34.7738],[128.0548,34.7697],[128.0546,34.7554],[128.0591,34.7513],[128.057,34.7453],[128.0491,34.7423],[128.0505,34.7395],[128.0426,34.7377],[128.036,34.7314],[128.0348,34.7238],[128.0456,34.7137],[128.0536,34.7152],[128.0601,34.7092],[128.0536,34.7114],[128.0532,34.7078],[128.0428,34.7065],[128.0484,34.705],[128.0436,34.7021],[128.0361,34.7027],[128.0365,34.7073],[128.029,34.7078],[128.0249,34.7004],[128.0202,34.7011],[128.0205,34.7092],[128.0256,34.7191],[128.014,34.7239],[128.008,34.7212],[128.0117,34.7164]]],[[[127.8406,34.7467],[127.843,34.7466],[127.8422,34.7461],[127.8406,34.7467]]],[[[127.8384,34.7613],[127.8392,34.7606],[127.8347,34.7606],[127.8384,34.7613]]],[[[127.8399,34.7764],[127.8439,34.7771],[127.8437,34.776],[127.8399,34.7764]]],[[[127.8313,34.7867],[127.8328,34.7875],[127.834,34.7855],[127.8313,34.7867]]],[[[127.8239,34.8827],[127.8236,34.8818],[127.819,34.884],[127.8239,34.8827]]],[[[127.8153,34.9141],[127.821,34.9189],[127.8239,34.9174],[127.8202,34.9124],[127.8153,34.9141]]],[[[128.059,34.6799],[128.0585,34.6834],[128.0633,34.6816],[128.0626,34.6789],[128.059,34.6799]]],[[[128.0428,34.6848],[128.0448,34.691],[128.0483,34.692],[128.0519,34.6845],[128.0462,34.6808],[128.0428,34.6848]]],[[[128.0589,34.6904],[128.0602,34.6881],[128.0532,34.6915],[128.0589,34.6904]]],[[[128.0327,34.6939],[128.0368,34.6945],[128.0375,34.6929],[128.0344,34.6902],[128.0327,34.6939]]],[[[128.0227,34.6978],[128.0263,34.6975],[128.0253,34.6962],[128.0217,34.6951],[128.0227,34.6978]]],[[[128.0471,34.695],[128.0476,34.6979],[128.0562,34.6998],[128.0575,34.6952],[128.0471,34.695]]],[[[128.0337,34.6972],[128.0353,34.6959],[128.0289,34.697],[128.0337,34.6972]]],[[[128.0657,34.6987],[128.0577,34.698],[128.0624,34.7006],[128.0657,34.6987]]],[[[128.051,34.7199],[128.0517,34.7223],[128.0552,34.7199],[128.051,34.7199]]],[[[128.0589,34.7405],[128.0637,34.7422],[128.0656,34.74],[128.0589,34.7405]]],[[[128.0701,34.7539],[128.073,34.7574],[128.0737,34.7518],[128.071,34.7499],[128.0701,34.7539]]],[[[128.0314,34.8429],[128.0328,34.841],[128.0255,34.8434],[128.0314,34.8429]]],[[[128.0264,34.9022],[128.016,34.893],[128.0103,34.8746],[128.0113,34.8681],[128.0198,34.864],[128.0242,34.8665],[128.02,34.8772],[128.0214,34.882],[128.0342,34.8974],[128.0384,34.898],[128.0389,34.8942],[128.0435,34.8984],[128.048,34.8972],[128.0481,34.8943],[128.0422,34.8926],[128.0501,34.8881],[128.0477,34.8823],[128.0552,34.8854],[128.0604,34.8831],[128.0584,34.8795],[128.0642,34.8782],[128.0625,34.8756],[128.0671,34.8704],[128.0654,34.8616],[128.0579,34.8596],[128.0536,34.8529],[128.0624,34.856],[128.0649,34.8499],[128.0608,34.8482],[128.0616,34.8446],[128.0769,34.844],[128.077,34.8392],[128.0851,34.8368],[128.087,34.8283],[128.0775,34.8282],[128.077,34.8323],[128.0712,34.8356],[128.0704,34.832],[128.0634,34.8302],[128.0622,34.8339],[128.0538,34.8381],[128.0465,34.8354],[128.0248,34.8464],[128.0241,34.8391],[128.0209,34.8391],[128.0197,34.8428],[128.0186,34.8374],[128.0027,34.8359],[127.9873,34.8363],[127.9685,34.8435],[127.9703,34.8484],[127.965,34.8525],[127.9613,34.8698],[127.9782,34.8802],[127.9776,34.8865],[127.9807,34.886],[127.9902,34.895],[127.9876,34.9028],[127.9932,34.9041],[128.007,34.9196],[128.0299,34.9224],[128.0335,34.9196],[128.0264,34.9022]]],[[[128.024,34.8961],[128.0289,34.9004],[128.0304,34.8944],[128.0214,34.8862],[128.024,34.8961]]]]}},{"type":"Feature","properties":{"name":"하동"},"geometry":{"type":"MultiPolygon","coordinates":[[[[127.8292,34.9248],[127.8286,34.9256],[127.8342,34.927],[127.8341,34.9247],[127.8292,34.9248]]],[[[127.7805,34.9385],[127.7816,34.9417],[127.7824,34.9416],[127.7836,34.9383],[127.7805,34.9385]]],[[[127.8387,34.9501],[127.8346,34.949],[127.8288,34.9508],[127.8296,34.9479],[127.8185,34.9435],[127.8161,34.9471],[127.818,34.9492],[127.8105,34.948],[127.8141,34.9412],[127.8176,34.9416],[127.8159,34.9389],[127.8073,34.9385],[127.8069,34.9436],[127.7857,34.9398],[127.7807,34.9443],[127.765,34.9728],[127.7674,34.9791],[127.7799,34.9882],[127.7777,34.9881],[127.7872,35.0163],[127.7694,35.034],[127.7677,35.0527],[127.7627,35.0576],[127.7541,35.0563],[127.7421,35.0602],[127.7374,35.078],[127.7182,35.0819],[127.7065,35.0952],[127.6945,35.103],[127.6939,35.1317],[127.6597,35.1581],[127.6452,35.1612],[127.6406,35.1711],[127.6324,35.1752],[127.6213,35.1885],[127.617,35.2096],[127.6208,35.2135],[127.6208,35.223],[127.6186,35.2367],[127.613,35.2412],[127.6148,35.2502],[127.6099,35.2618],[127.5957,35.2681],[127.5864,35.2863],[127.577,35.2954],[127.5774,35.309],[127.5932,35.312],[127.6204,35.3324],[127.6403,35.3247],[127.6581,35.3288],[127.6656,35.3206],[127.6846,35.3226],[127.6889,35.3192],[127.6887,35.2941],[127.6927,35.2876],[127.6903,35.2837],[127.7006,35.2745],[127.7051,35.2648],[127.7485,35.2501],[127.7567,35.2321],[127.7761,35.2196],[127.8126,35.2201],[127.826,35.2221],[127.8355,35.2295],[127.8438,35.2272],[127.8458,35.2337],[127.8572,35.2403],[127.8568,35.2493],[127.8642,35.254],[127.8642,35.2597],[127.8767,35.2575],[127.8755,35.2518],[127.8923,35.2502],[127.8875,35.2375],[127.8909,35.2322],[127.8879,35.2155],[127.8946,35.2094],[127.8936,35.1969],[127.9081,35.1844],[127.9379,35.1698],[127.94,35.1663],[127.9367,35.159],[127.9425,35.1556],[127.9317,35.1493],[127.9299,35.1446],[127.9215,35.15],[127.9095,35.1484],[127.8987,35.1566],[127.896,35.1564],[127.8966,35.1526],[127.8886,35.151],[127.8857,35.1472],[127.8802,35.1478],[127.8795,35.1449],[127.8858,35.1305],[127.9027,35.1252],[127.9112,35.1188],[127.8995,35.1079],[127.9097,35.0974],[127.9024,35.0943],[127.9018,35.0874],[127.8918,35.0864],[127.896,35.0794],[127.9047,35.0796],[127.912,35.0738],[127.9146,35.0647],[127.9204,35.0644],[127.9314,35.0479],[127.9237,35.0418],[127.9227,35.014],[127.9187,35.0102],[127.9228,35.0059],[127.9169,34.9954],[127.9226,34.9888],[127.9186,34.9879],[127.918,34.9797],[127.9092,34.9832],[127.9122,34.9724],[127.9008,34.9686],[127.904,34.9583],[127.9022,34.9547],[127.8959,34.9548],[127.8944,34.9577],[127.8925,34.9533],[127.8874,34.9548],[127.8865,34.9516],[127.8851,34.9558],[127.8809,34.9493],[127.8749,34.9468],[127.8632,34.9457],[127.8576,34.9476],[127.858,34.9505],[127.8476,34.9462],[127.8427,34.9551],[127.8452,34.9582],[127.8414,34.9616],[127.8387,34.9501]],[[127.837,34.9501],[127.8385,34.9504],[127.8383,34.9542],[127.8364,34.9564],[127.837,34.9501]],[[127.8369,34.9591],[127.8356,34.9588],[127.8368,34.9571],[127.8369,34.9591]]],[[[127.762,34.9665],[127.7634,34.9712],[127.7641,34.9712],[127.7664,34.9649],[127.762,34.9665]]],[[[127.8387,34.9261],[127.8397,34.9272],[127.8409,34.9244],[127.8387,34.9261]]],[[[127.8377,34.9307],[127.8373,34.9331],[127.8405,34.9312],[127.8377,34.9307]]],[[[127.829,34.9296],[127.8327,34.9393],[127.8341,34.9385],[127.8343,34.9277],[127.829,34.9296]]],[[[127.9158,34.9722],[127.9173,34.9729],[127.9181,34.971],[127.9158,34.9722]]],[[[127.922,34.976],[127.9223,34.9747],[127.9169,34.9741],[127.9156,34.9766],[127.922,34.976]]],[[[127.9249,34.9828],[127.9233,34.9802],[127.9204,34.9858],[127.9249,34.9828]]]]}},{"type":"Feature","properties":{"name":"산청"},"geometry":{"type":"Polygon","coordinates":[[[127.8644,35.2539],[127.857,35.2492],[127.8573,35.2402],[127.8459,35.2335],[127.8439,35.2271],[127.8356,35.2293],[127.826,35.2219],[127.8126,35.2199],[127.7761,35.2195],[127.7566,35.232],[127.7484,35.2499],[127.705,35.2646],[127.7005,35.2744],[127.6901,35.2837],[127.6925,35.2877],[127.6885,35.294],[127.6878,35.3101],[127.6887,35.3192],[127.7006,35.3163],[127.7185,35.3345],[127.7309,35.3373],[127.735,35.3473],[127.734,35.361],[127.7389,35.365],[127.7387,35.3723],[127.7525,35.3831],[127.7484,35.397],[127.7585,35.4028],[127.7592,35.4151],[127.7705,35.4206],[127.7703,35.4265],[127.7793,35.4342],[127.7756,35.4393],[127.7727,35.4383],[127.7723,35.444],[127.7784,35.447],[127.7839,35.4437],[127.7891,35.4453],[127.7887,35.4522],[127.7824,35.4592],[127.8008,35.4677],[127.8142,35.4701],[127.8052,35.4887],[127.8169,35.4914],[127.8232,35.4998],[127.8201,35.5097],[127.8231,35.5166],[127.8157,35.5218],[127.8167,35.5257],[127.8241,35.5293],[127.8406,35.5464],[127.863,35.5763],[127.87,35.5751],[127.875,35.5676],[127.8695,35.5595],[127.8722,35.5527],[127.8777,35.5505],[127.8731,35.536],[127.8806,35.5318],[127.8793,35.5274],[127.902,35.5346],[127.9133,35.5259],[127.9214,35.5238],[127.9203,35.5201],[127.9251,35.5155],[127.9408,35.5146],[127.9496,35.5188],[127.9599,35.5186],[127.9624,35.5002],[127.9744,35.4951],[127.9742,35.4767],[127.9794,35.4676],[127.9789,35.4611],[127.9849,35.4566],[127.987,35.4455],[127.998,35.4374],[128.0082,35.4357],[128.0117,35.4263],[128.0232,35.4264],[128.0307,35.4164],[128.0533,35.4177],[128.073,35.389],[128.0808,35.3892],[128.0886,35.3806],[128.0868,35.3746],[128.0805,35.3702],[128.0881,35.3662],[128.1025,35.3661],[128.0947,35.3578],[128.0995,35.3539],[128.094,35.3489],[128.0944,35.3447],[128.1153,35.3328],[128.1147,35.3308],[128.1017,35.3352],[128.0801,35.3367],[128.0699,35.3324],[128.0589,35.3335],[128.0504,35.3209],[128.0526,35.3128],[128.0457,35.306],[128.0413,35.3037],[128.0345,35.3077],[128.0151,35.3033],[127.9959,35.2864],[127.9862,35.2867],[127.9855,35.2737],[127.9831,35.2706],[127.9737,35.2699],[127.9722,35.2544],[127.9674,35.2467],[127.9474,35.2414],[127.938,35.2495],[127.9247,35.2491],[127.9212,35.2521],[127.9131,35.2436],[127.9108,35.2266],[127.9062,35.2226],[127.898,35.2274],[127.8902,35.2264],[127.8873,35.2375],[127.8922,35.2501],[127.8754,35.2516],[127.8765,35.2573],[127.864,35.2589],[127.8644,35.2539]]]}},{"type":"Feature","properties":{"name":"함양"},"geometry":{"type":"Polygon","coordinates":[[[127.6654,35.4364],[127.6727,35.4437],[127.6679,35.4478],[127.645,35.4494],[127.6356,35.4623],[127.6367,35.4785],[127.6526,35.4854],[127.6507,35.4976],[127.6449,35.499],[127.634,35.5129],[127.6341,35.521],[127.6244,35.5273],[127.6286,35.5357],[127.6229,35.5337],[127.6188,35.5369],[127.6119,35.5356],[127.6064,35.5428],[127.5943,35.548],[127.591,35.5541],[127.5853,35.5546],[127.5873,35.5652],[127.6105,35.5849],[127.6075,35.5948],[127.6126,35.5998],[127.6129,35.6088],[127.6211,35.6151],[127.6353,35.6185],[127.624,35.6323],[127.6202,35.6463],[127.6295,35.6567],[127.629,35.6643],[127.6402,35.6724],[127.6403,35.6867],[127.645,35.6977],[127.6491,35.7041],[127.6607,35.7098],[127.6597,35.7161],[127.6633,35.7248],[127.6602,35.7384],[127.6635,35.745],[127.6622,35.761],[127.6651,35.769],[127.67,35.7718],[127.6791,35.7694],[127.6864,35.7618],[127.6991,35.7581],[127.7095,35.7477],[127.715,35.7312],[127.7294,35.721],[127.7341,35.7191],[127.7376,35.7242],[127.755,35.7336],[127.7612,35.7309],[127.7641,35.7212],[127.7845,35.7054],[127.7954,35.7043],[127.8012,35.6961],[127.8034,35.686],[127.8113,35.6856],[127.8223,35.6694],[127.8336,35.6687],[127.8359,35.6607],[127.8459,35.6569],[127.8579,35.658],[127.862,35.6595],[127.8688,35.6706],[127.8769,35.6694],[127.8744,35.6518],[127.8773,35.6394],[127.8709,35.6341],[127.872,35.6219],[127.8633,35.6112],[127.8642,35.608],[127.8353,35.583],[127.8362,35.577],[127.8505,35.5776],[127.8564,35.5694],[127.8407,35.5462],[127.8243,35.5292],[127.8168,35.5255],[127.8159,35.5219],[127.8233,35.5167],[127.8203,35.5097],[127.8234,35.4997],[127.817,35.4912],[127.8054,35.4887],[127.8144,35.47],[127.8009,35.4675],[127.7825,35.4591],[127.7889,35.4523],[127.7896,35.4455],[127.7842,35.4435],[127.7784,35.4468],[127.7725,35.4439],[127.7728,35.4386],[127.7757,35.4395],[127.7795,35.4341],[127.7705,35.4264],[127.7706,35.4205],[127.7594,35.4149],[127.7587,35.4027],[127.7486,35.3969],[127.7527,35.383],[127.7388,35.3723],[127.7391,35.3649],[127.7342,35.3609],[127.7352,35.3472],[127.7313,35.3375],[127.7186,35.3343],[127.6999,35.3158],[127.6837,35.3227],[127.6645,35.3206],[127.658,35.3286],[127.6403,35.3245],[127.6203,35.3323],[127.6228,35.3439],[127.612,35.3559],[127.6102,35.3663],[127.6223,35.3733],[127.6255,35.3855],[127.6353,35.3999],[127.6464,35.4027],[127.6614,35.4175],[127.6654,35.4364]]]}},{"type":"Feature","properties":{"name":"거창"},"geometry":{"type":"Polygon","coordinates":[[[127.8768,35.6693],[127.8689,35.6704],[127.8621,35.6593],[127.858,35.6578],[127.8458,35.6567],[127.8359,35.6605],[127.8335,35.6685],[127.8222,35.6692],[127.8112,35.6855],[127.8032,35.6858],[127.7953,35.7041],[127.7844,35.7052],[127.7639,35.7211],[127.7611,35.7307],[127.7551,35.7334],[127.7377,35.724],[127.7342,35.7189],[127.7294,35.7208],[127.7148,35.7311],[127.7117,35.7435],[127.7016,35.7556],[127.6863,35.7617],[127.6791,35.7683],[127.6849,35.7779],[127.7003,35.789],[127.7192,35.7971],[127.7238,35.8046],[127.7233,35.8107],[127.7303,35.8137],[127.7386,35.827],[127.738,35.8352],[127.7443,35.8444],[127.7584,35.8368],[127.7721,35.839],[127.7804,35.8483],[127.8038,35.8573],[127.8127,35.8529],[127.8253,35.8685],[127.8409,35.867],[127.8435,35.8691],[127.8451,35.8764],[127.8527,35.8808],[127.8506,35.8901],[127.8582,35.8971],[127.8595,35.9066],[127.8709,35.9047],[127.8876,35.9147],[127.889,35.9098],[127.8832,35.8993],[127.8849,35.8931],[127.8933,35.8867],[127.9203,35.8929],[127.919,35.8896],[127.9234,35.8822],[127.9306,35.8782],[127.9296,35.8715],[127.9332,35.8633],[127.9262,35.8555],[127.9423,35.8544],[127.9508,35.8614],[127.9593,35.8602],[127.9733,35.8509],[127.9818,35.859],[127.9975,35.8378],[128.0119,35.829],[128.031,35.8359],[128.0508,35.8294],[128.0704,35.8408],[128.0843,35.8371],[128.0907,35.8309],[128.0847,35.8225],[128.085,35.8169],[128.0753,35.8131],[128.0686,35.8063],[128.0538,35.8055],[128.0471,35.7954],[128.0381,35.791],[128.0357,35.7862],[128.0403,35.7802],[128.051,35.7779],[128.0528,35.7747],[128.0496,35.7692],[128.0513,35.7611],[128.0443,35.7521],[128.0546,35.7411],[128.0613,35.724],[128.0731,35.7187],[128.0755,35.6999],[128.0951,35.6905],[128.0934,35.6854],[128.0899,35.6813],[128.0779,35.6796],[128.0729,35.6729],[128.067,35.6826],[128.0504,35.6781],[128.0446,35.6742],[128.0437,35.6603],[128.021,35.6521],[128.018,35.6433],[128.0004,35.6325],[127.9979,35.6112],[127.9848,35.6086],[127.9828,35.6022],[127.9887,35.5947],[127.9884,35.5895],[127.9808,35.5801],[127.9796,35.5635],[127.9722,35.5558],[127.9551,35.5499],[127.9537,35.5298],[127.9595,35.518],[127.9496,35.5186],[127.9407,35.5143],[127.9251,35.5152],[127.9201,35.52],[127.9213,35.5237],[127.9132,35.5257],[127.9019,35.5344],[127.8795,35.5271],[127.8804,35.5317],[127.8729,35.5359],[127.8775,35.5505],[127.87,35.5566],[127.8748,35.5676],[127.8699,35.5749],[127.8629,35.5761],[127.8563,35.5693],[127.8504,35.5774],[127.8354,35.5775],[127.8351,35.5831],[127.864,35.6081],[127.8631,35.6114],[127.8718,35.6219],[127.8707,35.6341],[127.8771,35.6395],[127.8768,35.6693]]]}},{"type":"Feature","properties":{"name":"합천"},"geometry":{"type":"Polygon","coordinates":[[[128.1477,35.3857],[128.1288,35.3876],[128.1259,35.385],[128.1299,35.3733],[128.1275,35.3723],[128.1122,35.3821],[128.0954,35.3681],[128.0803,35.37],[128.0867,35.3747],[128.0884,35.3804],[128.0807,35.389],[128.0729,35.3888],[128.0531,35.4175],[128.0306,35.4163],[128.0231,35.4263],[128.0116,35.4261],[128.008,35.4356],[127.9979,35.4371],[127.9868,35.4454],[127.9847,35.4566],[127.9787,35.461],[127.9792,35.4675],[127.974,35.4767],[127.9743,35.495],[127.9622,35.5001],[127.961,35.5172],[127.9535,35.5298],[127.955,35.5501],[127.9721,35.5559],[127.9808,35.5661],[127.9801,35.5783],[127.9832,35.5847],[127.9876,35.5862],[127.9886,35.5942],[127.9826,35.6022],[127.9848,35.6088],[127.9977,35.6113],[128.0003,35.6326],[128.0178,35.6434],[128.0209,35.6522],[128.0436,35.6604],[128.0444,35.6743],[128.0503,35.6782],[128.0667,35.6829],[128.0729,35.6732],[128.0778,35.6798],[128.0899,35.6815],[128.0928,35.6846],[128.0949,35.6904],[128.0754,35.6997],[128.0729,35.7186],[128.0611,35.7239],[128.0544,35.741],[128.0441,35.7521],[128.0512,35.7612],[128.0494,35.7693],[128.0526,35.7746],[128.0509,35.7778],[128.0402,35.78],[128.0355,35.7861],[128.038,35.7912],[128.047,35.7955],[128.0537,35.8057],[128.0685,35.8065],[128.0752,35.8133],[128.0849,35.817],[128.0847,35.823],[128.095,35.8327],[128.1087,35.824],[128.1179,35.8259],[128.1253,35.8228],[128.1218,35.8036],[128.1289,35.7894],[128.1395,35.7842],[128.1548,35.7866],[128.1641,35.7773],[128.1616,35.7698],[128.164,35.7634],[128.1873,35.7542],[128.1944,35.7383],[128.1983,35.7364],[128.1967,35.7307],[128.2017,35.7228],[128.2031,35.7121],[128.2009,35.7082],[128.2046,35.6974],[128.2034,35.6857],[128.1945,35.6843],[128.1792,35.6729],[128.164,35.6728],[128.1601,35.6671],[128.1596,35.655],[128.1843,35.6586],[128.1989,35.6492],[128.2011,35.6439],[128.2297,35.6396],[128.2356,35.6408],[128.2357,35.6513],[128.2419,35.6555],[128.2583,35.6477],[128.2611,35.6428],[128.2767,35.6468],[128.2797,35.6524],[128.2961,35.6506],[128.2972,35.6563],[128.3061,35.6552],[128.3237,35.6461],[128.3293,35.6483],[128.3409,35.6443],[128.3492,35.6465],[128.355,35.6425],[128.3631,35.6286],[128.3635,35.6135],[128.352,35.6067],[128.3618,35.5767],[128.3489,35.5465],[128.3528,35.535],[128.3723,35.519],[128.3694,35.514],[128.3726,35.5024],[128.3661,35.5],[128.3565,35.5026],[128.3526,35.4982],[128.3468,35.4999],[128.3389,35.5094],[128.3228,35.508],[128.3133,35.5163],[128.3079,35.5169],[128.3041,35.5134],[128.2929,35.5172],[128.2887,35.5118],[128.2664,35.5094],[128.2611,35.5018],[128.262,35.4971],[128.255,35.4936],[128.2399,35.4938],[128.2095,35.4828],[128.2007,35.4753],[128.2167,35.4614],[128.2082,35.4598],[128.2072,35.4482],[128.2003,35.432],[128.1858,35.4191],[128.1917,35.409],[128.1895,35.3986],[128.1477,35.3857]]]}}]};
+window.__theme={"dark":"#0b3a6f","main":"#1d6fd8","mid":"#8fc0f2","soft":"#eaf3fd"};
+function themeChart(c){
+  var t=window.__theme;if(!t)return c;
+  ['dark','main','mid','soft'].forEach(function(k){document.documentElement.style.setProperty('--th-'+k,t[k]);});
+  var map={'#1e1b4b':t.dark,'#312e81':t.dark,'#4f46e5':t.main,'#4f46e533':t.main+'33','#4f46e544':t.main+'44','#a5a0f0':t.mid,'#818cf8':t.mid,'#f1f2fa':t.soft,'#eeeff8':t.soft};
+  function walk(v){
+    if(typeof v==='string')return map[v]||v;
+    if(Array.isArray(v))return v.map(walk);
+    if(v&&Object.getPrototypeOf(v)&&Object.getPrototypeOf(Object.getPrototypeOf(v))===null){var o={};for(var k in v)o[k]=walk(v[k]);return o;}
+    return v;
+  }
+  var set=c.setOption.bind(c);
+  c.setOption=function(o,x){set(walk(o),x);};
+  return c;
+}
+function hbar(id,names,values,color){
+  var total=values.reduce(function(s,v){return s+v;},0);
+  mkChart(id).setOption({
+    tooltip:{},grid:{left:8,right:90,top:8,bottom:8,containLabel:true},
+    xAxis:{type:'value',show:false},
+    yAxis:{type:'category',inverse:true,data:names,axisTick:{show:false},axisLine:{show:false},axisLabel:{interval:0,color:'#14213d',fontSize:12}},
+    series:[{type:'bar',data:values.map(function(v,i){return{value:v,itemStyle:{color:i===values.indexOf(Math.max.apply(null,values))&&v>0?'#e66c37':color}};}),
+      label:{show:true,position:'right',formatter:function(p){return p.value+'건'+(total?' ('+Math.round(p.value/total*100)+'%)':'');}}}]
+  });
+}
+function drawChart1(frames){
+  raceStop();
+  if(!frames||!frames.length)return;
+  var orgs=frames[frames.length-1].data.map(function(d){return d.name;});
+  var months=frames.map(function(f){return f.month;}),cells=[],prev={},max=1;
+  frames.forEach(function(f,x){f.data.forEach(function(d){
+    var v=d.value-(prev[d.name]||0);prev[d.name]=d.value;max=Math.max(max,v);cells.push([x,orgs.indexOf(d.name),v]);});});
+  document.getElementById('chart1').style.setProperty('height',Math.max(320,orgs.length*28+80)+'px','important');
+  mkChart('chart1').setOption({tooltip:{formatter:function(p){return orgs[p.value[1]]+' '+months[p.value[0]]+': '+p.value[2]+'건';}},
+    grid:{left:8,right:8,top:30,bottom:50,containLabel:true},
+    xAxis:{type:'category',data:months,position:'top',axisLine:{show:false},axisTick:{show:false}},
+    yAxis:{type:'category',data:orgs,inverse:true,axisLine:{show:false},axisTick:{show:false},axisLabel:{interval:0}},
+    visualMap:{min:0,max:max,orient:'horizontal',left:'center',bottom:0,inRange:{color:['#f1f2fa','#a5a0f0','#312e81']}},
+    series:[{type:'heatmap',data:cells,label:{show:true,formatter:function(p){return p.value[2]||'';}},itemStyle:{borderColor:'#fff',borderWidth:3,borderRadius:4}}]});
+}
+function drawChart2(cd){
+  if(!cd.length)return;
+  mkChart('chart2').setOption({color:['#312e81','#4f46e5','#818cf8','#0f9d76','#f59e0b','#e5484d','#0891b2','#a855f7'],
+    tooltip:{formatter:'{b}: {c}건 ({d}%)'},legend:{type:'scroll',bottom:0},
+    series:[{type:'pie',roseType:'area',radius:['12%','68%'],center:['50%','44%'],itemStyle:{borderRadius:6},data:cd,label:{formatter:'{c}건'}}]});
+}
+function drawChart3(cd){
+  if(!cd.length)return;
+  var max=Math.max.apply(null,cd.map(function(d){return d.value;}))||1;
+  mkChart('chart3').setOption({tooltip:{},radar:{radius:'66%',indicator:cd.map(function(d){return{name:d.name+' '+d.value,max:max};})},
+    series:[{type:'radar',data:[{name:'계급별 건수',value:cd.map(function(d){return d.value;})}],
+      itemStyle:{color:'#4f46e5'},areaStyle:{color:'#4f46e544'}}]});
+}
+function drawChart4(monthValues){
+  CHART_CAT_COUNTS['chart4']=MONTH_LABELS.length;
+  applyMobileChartWidth('chart4');
+  var max=Math.max.apply(null,monthValues);
+  document.getElementById('s-peak').textContent=max>0?MONTH_LABELS[monthValues.indexOf(max)]:'-';
+  mkChart('chart4').setOption({tooltip:{trigger:'axis'},grid:{left:8,right:24,top:36,bottom:8,containLabel:true},
+    xAxis:{type:'category',boundaryGap:false,data:MONTH_LABELS},yAxis:{type:'value',minInterval:1},
+    series:[{type:'line',name:'발급 건수',smooth:false,symbolSize:9,data:monthValues,label:{show:true},
+      lineStyle:{width:3},itemStyle:{color:'#4f46e5'},areaStyle:{color:'#4f46e533'}}]});
+}
+function drawChart5(cd){
+  var el=document.getElementById('chart5');
+  el.style.setProperty('height','380px','important');
+  el.style.setProperty('min-width',(el.parentNode.clientWidth||900)<600?'600px':'0px','important');
+  var ta=cd.reduce(function(s,d){return s+d.actual;},0),tt=cd.reduce(function(s,d){return s+d.target;},0);
+  document.getElementById('s-rate').textContent=(tt>0&&!window.__filtered)?Math.round(ta/tt*100)+'%':'-';
+  function color(d){return d.rate>=100?'#0f9d76':d.rate>=50?'#4f46e5':'#e5484d';}
+  mkChart('chart5').setOption({tooltip:{formatter:function(p){var d=cd[p.dataIndex];return d.category+': '+d.actual+' / '+d.target+'건';}},
+    grid:{left:8,right:8,top:64,bottom:8,containLabel:true},
+    xAxis:{type:'category',data:cd.map(function(d){return d.category+'\n'+d.actual+' / '+d.target+'건';}),axisTick:{show:false},axisLine:{show:false},
+      axisLabel:{interval:0,fontSize:13,lineHeight:20,color:'#1e1b3a'}},
+    yAxis:{type:'value',min:0,max:100,show:false},
+    series:[{type:'bar',barWidth:'56%',itemStyle:{color:'#eeeff8',borderRadius:14},
+        data:cd.map(function(){return 100;}),
+        label:{show:true,position:'top',distance:12,fontSize:24,fontWeight:700,color:'#1e1b3a',
+          formatter:function(p){var d=cd[p.dataIndex];return d.target>0?d.rate+'%':'-';}}},
+      {type:'bar',barWidth:'56%',barGap:'-100%',z:3,
+        data:cd.map(function(d){return{value:Math.min(d.rate,100),itemStyle:{color:color(d),borderRadius:d.rate>=100?14:[0,0,14,14]}};})}]
+  });
+}
+function escapeHtml6(v){return String(v).replace(/[&<>"']/g,function(ch){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+});}
+function drawChart6(data) {
+  var c=mkChart('chart6'), orgs=buildOrgDetailTree(data);
+  var total=orgs.reduce(function(s,o){return s+o.value;},0);
+  var detailCount=orgs.reduce(function(s,o){return s+o.children.length;},0);
+  var summary=document.getElementById('chart6Summary');
+  if(summary){
+    summary.innerHTML=
+      '<div class="org-tree-kpi"><div class="kpi-label">전체 표창 실적</div><div class="kpi-value">'+total.toLocaleString('ko-KR')+'<span class="kpi-unit">건</span></div></div>'+
+      '<div class="org-tree-kpi"><div class="kpi-label">소속 수</div><div class="kpi-value">'+orgs.length.toLocaleString('ko-KR')+'<span class="kpi-unit">개</span></div></div>'+
+      '<div class="org-tree-kpi"><div class="kpi-label">소속상세 수</div><div class="kpi-value">'+detailCount.toLocaleString('ko-KR')+'<span class="kpi-unit">개</span></div></div>';
+  }
+
+  var root={name:'전체 표창 실적',value:total,itemStyle:{color:'#334155'},
+    children:orgs.map(function(org,oi){
+      return {name:org.name,value:org.value,
+        itemStyle:{color:PALETTE[oi%PALETTE.length]},
+        children:org.children.map(function(detail){
+          return {name:detail.name,value:detail.value,
+            itemStyle:{color:PALETTE[oi%PALETTE.length]}};
+        })};
+    })};
+
+  // 처음에는 소속까지만 보여주고, 개별 소속을 클릭할 때 상세 항목을 펼친다.
+  var chartEl=document.getElementById('chart6');
+  if(chartEl) chartEl.style.height=Math.max(520,Math.min(900,orgs.length*34+110))+'px';
+
+  echarts.registerMap('gyeongnam',GN_GEO);
+  var val={},tip={},etc=[];
+  orgs.forEach(function(o){
+    var k=/^김해/.test(o.name)?'김해(중부+서부)':o.name.replace('경찰서','');
+    if(!GN_GEO.features.some(function(f){return f.properties.name===k;})){etc.push(o);return;}
+    val[k]=(val[k]||0)+(o.value||0);
+    var top=(o.children||[]).slice().sort(function(a,b){return b.value-a.value;}).slice(0,8);
+    tip[k]=(tip[k]||'')+'<br><b>'+escapeHtml6(o.name)+' '+(o.value||0)+'건</b>'+top.map(function(x){return'<br>· '+escapeHtml6(x.name)+' '+x.value+'건';}).join('');
+  });
+  document.getElementById('etcBox').innerHTML='<strong>지도 외 소속</strong>'+etc.map(function(o){
+    return'<div class="etc-item"><span>'+escapeHtml6(o.name)+'</span><b>'+(o.value||0)+'건</b></div>';}).join('');
+  var data=GN_GEO.features.map(function(f){var n=f.properties.name;return{name:n,value:val[n]||0};});
+  c.setOption({
+    backgroundColor:document.getElementById('chart6').getAttribute('data-bg')||'#ffffff',
+    tooltip:{confine:true,formatter:function(p){return p.name+': '+(p.value||0)+'건'+(tip[p.name]||'');}},
+    visualMap:{min:0,max:Math.max.apply(null,data.map(function(d){return d.value;}).concat(1)),left:4,bottom:4,calculable:true,inRange:{color:['#f1f2fa','#a5a0f0','#312e81']}},
+    series:[{type:'map',map:'gyeongnam',roam:true,aspectScale:0.82,layoutCenter:['50%','50%'],layoutSize:'100%',data:data,
+      label:{show:true,fontSize:11,color:'#111',textBorderColor:'#fff',textBorderWidth:3,formatter:function(p){return p.name.replace('(중부+서부)','')+' '+(p.value||0);}},
+      itemStyle:{borderColor:'#6b6f99'},emphasis:{itemStyle:{areaColor:'#f2c811'}},select:{disabled:true}}]
+  },true);
+}
+function renderTable6(data) {
+  var wrap=document.getElementById('table6Wrap'); if(!wrap)return;
+  var tree=buildOrgDetailTree(data);
+  var html='<table class="chart-data-table"><thead><tr><th>소속</th><th>소속상세</th><th>표창 실적(건)</th></tr></thead><tbody>';
+  tree.forEach(function(org){org.children.forEach(function(d){
+    html+='<tr><td>'+escapeHtml6(org.name)+'</td><td>'+escapeHtml6(d.name)+'</td><td class="num-col">'+d.value+'</td></tr>';
+  });});
+  wrap.innerHTML=html+'</tbody></table>';
+}
+function raceStop(){if(raceTimer){clearInterval(raceTimer);raceTimer=null;}}
+function raceAutoStart(){
+  if(raceFrames.length&&!raceTimer){
+    var btn=document.getElementById('racePlay');
+    btn.textContent='⏸ 일시정지'; btn.classList.add('active');
+    var c=chartMap['chart1']; if(!c||!c.__raceStep)return;
+    c.__raceStep();
+    raceTimer=setInterval(function(){
+      if(!chartMap['chart1']||!chartMap['chart1'].__raceStep){raceStop();return;}
+      chartMap['chart1'].__raceStep();
+    },raceInterval);
+  }
+}
+function raceToggle(){
+  var btn=document.getElementById('racePlay');
+  if(raceTimer){
+    raceStop();btn.textContent='▶ 재생';btn.classList.remove('active');
+  }else{
+    if(raceIndex>=raceFrames.length)raceIndex=0;
+    btn.textContent='⏸ 일시정지';btn.classList.add('active');
+    var c=chartMap['chart1'];if(!c||!c.__raceStep)return;
+    c.__raceStep();
+    raceTimer=setInterval(function(){
+      if(!chartMap['chart1']||!chartMap['chart1'].__raceStep){raceStop();return;}
+      chartMap['chart1'].__raceStep();
+    },raceInterval);
+  }
+}
+function raceRestart(){
+  raceStop();raceIndex=0;
+  if(!raceFrames.length)return;
+  var c=chartMap['chart1'];if(!c)return;
+  var f=raceFrames[0];
+  c.setOption({
+    yAxis:{
+      minInterval: 1,
+      max:Math.ceil((Math.max.apply(null,f.data.map(function(d){return d.value;}))||1)*1.2)
+    },
+    xAxis:{data:f.data.map(function(d){return d.name;})},
+    series:[{data:f.data.map(function(d){return{value:d.value,itemStyle:{
+      color:new echarts.graphic.LinearGradient(0,0,0,1,[
+        {offset:0,color:d.color},{offset:1,color:d.color+'44'}
+      ]),borderRadius:[6,6,0,0]
+    }};})}],
+    graphic:[{style:{text:f.month}}]
+  });
+  document.getElementById('raceMonthLabel').textContent=f.month;
+  document.getElementById('racePlay').textContent='▶ 재생';
+  document.getElementById('racePlay').classList.remove('active');
+}
+function raceChangeSpeed(){
+  raceInterval=parseInt(document.getElementById('raceSpeed').value);
+  if(raceTimer){
+    raceStop();
+    document.getElementById('racePlay').textContent='⏸ 일시정지';
+    document.getElementById('racePlay').classList.add('active');
+    raceTimer=setInterval(function(){
+      if(!chartMap['chart1']||!chartMap['chart1'].__raceStep){raceStop();return;}
+      chartMap['chart1'].__raceStep();
+    },raceInterval);
+  }
+}
+window.addEventListener("resize",function(){applyAllMobileChartWidths();});
+window.onload=function(){
+  renderPlanFields();
+  drawChart1(AGG.aggRace);
+  drawChart2(AGG.aggFunc);
+  drawChart3(AGG.aggRank);
+  drawChart4(AGG.aggMonth);
+  drawChart5(AGG.aggTarget);
+  drawChart6(null);
+  renderTable1(AGG.aggRace);
+  renderTable2(AGG.aggFunc);
+  renderTable3(AGG.aggRank);
+  renderTable4(AGG.aggMonth);
+  renderTable5(AGG.aggTarget);
+  renderTable6(null);
+  setTimeout(function(){raceAutoStart();},400);
+  setTimeout(function(){applyAllMobileChartWidths();},500);
+};</script></body></html>
